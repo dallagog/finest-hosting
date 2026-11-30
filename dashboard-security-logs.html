@@ -1,0 +1,1405 @@
+<!DOCTYPE html>
+<html lang="it">
+
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Security Logs 0.1</title>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
+    <link rel="icon" type="image/png" href="images/icon-finest.png">
+
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Orbitron:wght@400;500;700;900&display=swap');
+
+        :root {
+            --bg-color: #f5f5f0;
+            --neon-cyan: #000000;
+            --neon-blue: #333333;
+            --glass-bg: #ffffff;
+            --text-color: #333333;
+            --border-color: #000000;
+
+            --sev-critical: #f44747;
+            --sev-high: #ce9178;
+            --sev-medium: #dcdcaa;
+            --sev-low: #569cd6;
+        }
+
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Orbitron', sans-serif;
+            background-color: var(--bg-color);
+            padding: 20px;
+            color: var(--text-color);
+            min-height: 100vh;
+        }
+
+        .main-container {
+            max-width: 1400px;
+            margin: 0 auto;
+            display: flex;
+            flex-direction: column;
+            gap: 20px;
+        }
+
+        .header-bar {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 20px;
+            background: var(--glass-bg);
+            border: 1px solid var(--border-color);
+            border-radius: 8px;
+        }
+
+        .user-info-left {
+            font-size: 14px;
+            color: var(--neon-cyan);
+            display: flex;
+            flex-direction: column;
+            gap: 5px;
+        }
+
+        h1 {
+            text-align: center;
+            font-weight: 700;
+            text-transform: uppercase;
+            letter-spacing: 2px;
+            font-size: 1.5em;
+        }
+
+        .content-area {
+            display: grid;
+            grid-template-columns: 300px 1fr;
+            gap: 20px;
+            height: calc(100vh - 150px);
+            min-height: 480px;
+        }
+
+        /* ── PANNELLO LATERALE ── */
+        .files-panel {
+            background: var(--glass-bg);
+            border: 1px solid #ddd;
+            border-radius: 8px;
+            overflow-y: auto;
+            padding: 15px;
+        }
+
+        .files-panel h3 {
+            margin-bottom: 10px;
+            font-size: 1rem;
+            border-bottom: 2px solid #000;
+            padding-bottom: 5px;
+        }
+
+        .files-panel h3:not(:first-child) {
+            margin-top: 22px;
+        }
+
+        .log-list {
+            list-style: none;
+        }
+
+        .log-item {
+            padding: 10px;
+            border-bottom: 1px solid #eee;
+            cursor: pointer;
+            font-size: 0.8rem;
+            transition: background 0.2s;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .log-item:hover {
+            background: #f0f0f0;
+        }
+
+        .log-item.active {
+            background: #333;
+            color: #fff;
+        }
+
+        .log-item .count {
+            margin-left: auto;
+            font-size: 0.72rem;
+            opacity: 0.7;
+        }
+
+        .dot {
+            width: 10px;
+            height: 10px;
+            border-radius: 50%;
+            flex-shrink: 0;
+        }
+
+        .meta-box {
+            font-size: 0.7rem;
+            line-height: 1.7;
+            color: #555;
+            word-break: break-word;
+        }
+
+        .meta-box b {
+            color: #000;
+            font-weight: 700;
+        }
+
+        .meta-box ul {
+            margin: 4px 0 0 16px;
+            font-family: 'Consolas', monospace;
+            font-size: 0.7rem;
+        }
+
+        /* ── VIEWER ── */
+        .log-viewer {
+            background: #1e1e1e;
+            color: #d4d4d4;
+            border: 1px solid var(--border-color);
+            border-radius: 8px;
+            overflow: hidden;
+            display: flex;
+            flex-direction: column;
+            position: relative;
+            min-height: 0;
+        }
+
+        .viewer-header {
+            background: #333;
+            padding: 10px 20px;
+            font-size: 0.9rem;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            border-bottom: 1px solid #000;
+            flex-wrap: wrap;
+            gap: 8px;
+        }
+
+        .viewer-header-left,
+        .viewer-header-right {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            flex-wrap: wrap;
+        }
+
+        #filteredCount {
+            font-size: 0.75rem;
+            color: #ce9178;
+        }
+
+        /* ── STAT CARDS ── */
+        .stat-row {
+            display: grid;
+            grid-template-columns: repeat(5, 1fr);
+            gap: 10px;
+            padding: 12px 16px;
+            background: #232323;
+            border-bottom: 1px solid #444;
+        }
+
+        .stat-card {
+            background: #1a1a1a;
+            border: 1px solid #3a3a3a;
+            border-left: 4px solid #888;
+            border-radius: 6px;
+            padding: 8px 12px;
+            cursor: pointer;
+            transition: background 0.15s, border-color 0.15s;
+            user-select: none;
+        }
+
+        .stat-card:hover {
+            background: #2a2a2a;
+        }
+
+        .stat-card.active {
+            background: #333;
+            border-color: #888;
+        }
+
+        .stat-card .lbl {
+            font-size: 0.62rem;
+            color: #888;
+            text-transform: uppercase;
+            letter-spacing: 0.08em;
+        }
+
+        .stat-card .val {
+            font-size: 1.4rem;
+            font-weight: 700;
+            margin-top: 2px;
+        }
+
+        .stat-card[data-sev="critical"] {
+            border-left-color: var(--sev-critical);
+        }
+
+        .stat-card[data-sev="critical"] .val {
+            color: var(--sev-critical);
+        }
+
+        .stat-card[data-sev="high"] {
+            border-left-color: var(--sev-high);
+        }
+
+        .stat-card[data-sev="high"] .val {
+            color: var(--sev-high);
+        }
+
+        .stat-card[data-sev="medium"] {
+            border-left-color: var(--sev-medium);
+        }
+
+        .stat-card[data-sev="medium"] .val {
+            color: var(--sev-medium);
+        }
+
+        .stat-card[data-sev="low"] {
+            border-left-color: var(--sev-low);
+        }
+
+        .stat-card[data-sev="low"] .val {
+            color: var(--sev-low);
+        }
+
+        /* ── TOOLBAR FILTRI ── */
+        .filter-toolbar {
+            background: #2a2a2a;
+            padding: 10px 16px;
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            flex-wrap: wrap;
+            border-bottom: 1px solid #444;
+        }
+
+        .filter-toolbar label {
+            font-size: 0.75rem;
+            color: #aaa;
+            text-transform: uppercase;
+            letter-spacing: 0.05em;
+            white-space: nowrap;
+        }
+
+        .filter-input,
+        .filter-select {
+            background: #1e1e1e;
+            border: 1px solid #555;
+            color: #d4d4d4;
+            border-radius: 4px;
+            padding: 5px 10px;
+            font-family: 'Consolas', monospace;
+            font-size: 0.82rem;
+            outline: none;
+            transition: border-color 0.2s;
+        }
+
+        .filter-input:focus,
+        .filter-select:focus {
+            border-color: #888;
+        }
+
+        .filter-input::placeholder {
+            color: #666;
+        }
+
+        .filter-select {
+            cursor: pointer;
+            padding: 5px 8px;
+        }
+
+        .filter-select option {
+            background: #1e1e1e;
+        }
+
+        #searchInput {
+            width: 220px;
+        }
+
+        .filter-divider {
+            width: 1px;
+            height: 20px;
+            background: #444;
+        }
+
+        .toggle-wrap {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            cursor: pointer;
+            user-select: none;
+        }
+
+        .toggle-wrap input[type="checkbox"] {
+            accent-color: #aaa;
+            width: 14px;
+            height: 14px;
+            cursor: pointer;
+        }
+
+        .toggle-wrap span {
+            font-size: 0.75rem;
+            color: #aaa;
+            text-transform: uppercase;
+            letter-spacing: 0.05em;
+            white-space: nowrap;
+        }
+
+        .btn-icon {
+            background: none;
+            border: 1px solid #555;
+            color: #aaa;
+            border-radius: 4px;
+            padding: 5px 9px;
+            cursor: pointer;
+            font-size: 0.8rem;
+            font-family: inherit;
+            transition: background 0.15s, color 0.15s;
+            white-space: nowrap;
+        }
+
+        .btn-icon:hover {
+            background: #444;
+            color: #fff;
+        }
+
+        .btn-icon.active-btn {
+            background: #555;
+            color: #fff;
+            border-color: #888;
+        }
+
+        .highlight {
+            background: #ffcc00;
+            color: #000;
+            border-radius: 2px;
+            padding: 0 1px;
+        }
+
+        /* ── TABELLA ── */
+        .log-table-container {
+            flex: 1;
+            overflow: auto;
+            padding: 10px;
+        }
+
+        .log-table {
+            width: 100%;
+            border-collapse: collapse;
+            font-family: 'Consolas', 'Courier New', monospace;
+            font-size: 0.85rem;
+        }
+
+        .log-table th {
+            text-align: left;
+            padding: 8px;
+            border-bottom: 1px solid #444;
+            color: #aaa;
+            position: sticky;
+            top: 0;
+            background: #1e1e1e;
+            cursor: pointer;
+            user-select: none;
+            white-space: nowrap;
+            z-index: 2;
+        }
+
+        .log-table th:hover {
+            color: #fff;
+        }
+
+        .log-table th .arrow {
+            margin-left: 4px;
+            font-size: 0.7rem;
+            opacity: 0.35;
+        }
+
+        .log-table th.sorted {
+            color: #fff;
+        }
+
+        .log-table th.sorted .arrow {
+            opacity: 1;
+        }
+
+        .log-table td {
+            padding: 8px;
+            border-bottom: 1px solid #2d2d2d;
+            vertical-align: top;
+            white-space: pre-wrap;
+            word-break: break-word;
+        }
+
+        .single-line .log-table td {
+            white-space: nowrap;
+        }
+
+        .single-line .log-table td.msg {
+            overflow: hidden;
+            text-overflow: ellipsis;
+            max-width: 0;
+        }
+
+        .log-table tbody tr {
+            cursor: pointer;
+        }
+
+        .log-table tbody tr:hover td {
+            background: rgba(255, 255, 255, 0.04);
+        }
+
+        .log-table tbody tr.row-selected td {
+            background: rgba(255, 255, 255, 0.08);
+        }
+
+        .badge {
+            font-size: 0.7rem;
+            padding: 2px 8px;
+            border-radius: 3px;
+            font-weight: bold;
+            color: #000;
+            text-transform: uppercase;
+            white-space: nowrap;
+            display: inline-block;
+        }
+
+        .badge.critical {
+            background: var(--sev-critical);
+        }
+
+        .badge.high {
+            background: var(--sev-high);
+        }
+
+        .badge.medium {
+            background: var(--sev-medium);
+        }
+
+        .badge.low {
+            background: var(--sev-low);
+        }
+
+        .badge.unknown {
+            background: #888;
+        }
+
+        .cat-tag {
+            color: #ce9178;
+        }
+
+        .num {
+            text-align: right;
+        }
+
+        .spinner {
+            display: inline-block;
+            width: 20px;
+            height: 20px;
+            border: 2px solid rgba(255, 255, 255, .3);
+            border-radius: 50%;
+            border-top-color: #fff;
+            animation: spin 1s ease-in-out infinite;
+        }
+
+        @keyframes spin {
+            to {
+                transform: rotate(360deg);
+            }
+        }
+
+        #loadingOverlay {
+            position: absolute;
+            inset: 0;
+            background: rgba(0, 0, 0, 0.5);
+            display: none;
+            justify-content: center;
+            align-items: center;
+            z-index: 100;
+        }
+
+        body.is-expanded .main-container {
+            max-width: 100%;
+        }
+
+        body.is-expanded .content-area {
+            height: calc(100vh - 100px);
+        }
+
+        /* ── MODAL ── */
+        #detailOverlay {
+            position: fixed;
+            inset: 0;
+            background: rgba(0, 0, 0, 0.6);
+            backdrop-filter: blur(2px);
+            z-index: 199;
+            opacity: 0;
+            pointer-events: none;
+            transition: opacity 0.25s ease;
+        }
+
+        #detailOverlay.open {
+            opacity: 1;
+            pointer-events: all;
+        }
+
+        #detailPanel {
+            position: fixed;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -48%) scale(0.96);
+            width: 900px;
+            max-width: calc(100vw - 40px);
+            min-width: 360px;
+            max-height: calc(100vh - 60px);
+            background: #1a1a1a;
+            border: 1px solid #555;
+            border-radius: 10px;
+            box-shadow: 0 20px 60px rgba(0, 0, 0, 0.8);
+            z-index: 200;
+            display: flex;
+            flex-direction: column;
+            opacity: 0;
+            pointer-events: none;
+            transition: transform 0.25s cubic-bezier(0.4, 0, 0.2, 1), opacity 0.25s ease;
+            font-family: 'Consolas', 'Courier New', monospace;
+            color: #d4d4d4;
+        }
+
+        #detailPanel.open {
+            transform: translate(-50%, -50%) scale(1);
+            opacity: 1;
+            pointer-events: all;
+        }
+
+        .detail-handle {
+            background: #2a2a2a;
+            border-bottom: 1px solid #3a3a3a;
+            padding: 8px 14px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            user-select: none;
+            gap: 10px;
+            border-radius: 10px 10px 0 0;
+        }
+
+        .detail-handle-title {
+            font-size: 0.76rem;
+            color: #aaa;
+            text-transform: uppercase;
+            letter-spacing: 0.08em;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            flex-shrink: 0;
+        }
+
+        .detail-search-bar {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            flex: 1;
+            max-width: 340px;
+            background: #111;
+            border: 1px solid #444;
+            border-radius: 5px;
+            padding: 3px 8px;
+        }
+
+        .detail-search-bar i {
+            color: #666;
+            font-size: 0.75rem;
+        }
+
+        #detailSearchInput {
+            background: none;
+            border: none;
+            outline: none;
+            color: #d4d4d4;
+            font-family: 'Consolas', monospace;
+            font-size: 0.8rem;
+            flex: 1;
+            min-width: 0;
+        }
+
+        #detailSearchInput::placeholder {
+            color: #555;
+        }
+
+        .detail-search-count {
+            font-size: 0.72rem;
+            color: #777;
+            white-space: nowrap;
+        }
+
+        .detail-handle-actions {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            flex-shrink: 0;
+        }
+
+        .detail-btn {
+            background: none;
+            border: 1px solid #555;
+            color: #aaa;
+            border-radius: 4px;
+            padding: 3px 8px;
+            cursor: pointer;
+            font-size: 0.75rem;
+            font-family: inherit;
+            transition: background 0.15s;
+            white-space: nowrap;
+        }
+
+        .detail-btn:hover {
+            background: #3a3a3a;
+            color: #fff;
+        }
+
+        .detail-btn.active-btn {
+            background: #444;
+            color: #fff;
+            border-color: #777;
+        }
+
+        .detail-meta {
+            display: flex;
+            gap: 24px;
+            padding: 8px 14px;
+            border-bottom: 1px solid #252525;
+            flex-wrap: wrap;
+            background: #1e1e1e;
+        }
+
+        .detail-meta-item {
+            display: flex;
+            flex-direction: column;
+            gap: 2px;
+        }
+
+        .detail-meta-label {
+            font-size: 0.62rem;
+            color: #555;
+            text-transform: uppercase;
+            letter-spacing: 0.06em;
+        }
+
+        .detail-meta-value {
+            font-size: 0.8rem;
+            color: #ccc;
+        }
+
+        .detail-body {
+            padding: 14px 16px;
+            flex: 1;
+            overflow-y: auto;
+            font-size: 0.85rem;
+            line-height: 1.6;
+            min-height: 80px;
+            max-height: 62vh;
+        }
+
+        .detail-body h4 {
+            font-size: 0.72rem;
+            color: #888;
+            text-transform: uppercase;
+            letter-spacing: 0.08em;
+            margin: 14px 0 6px;
+        }
+
+        .detail-body h4:first-child {
+            margin-top: 0;
+        }
+
+        .detail-desc {
+            white-space: pre-wrap;
+            word-break: break-word;
+        }
+
+        .chip {
+            display: inline-block;
+            background: #2d2d2d;
+            border: 1px solid #444;
+            border-radius: 3px;
+            padding: 1px 8px;
+            margin: 0 6px 6px 0;
+            font-size: 0.78rem;
+        }
+
+        .ev-card {
+            background: #222;
+            border: 1px solid #333;
+            border-radius: 6px;
+            padding: 8px 12px;
+            margin-bottom: 8px;
+            font-size: 0.8rem;
+        }
+
+        .ev-card .kv {
+            display: flex;
+            gap: 10px;
+        }
+
+        .ev-card .k {
+            color: #888;
+            min-width: 110px;
+            flex-shrink: 0;
+        }
+
+        .ev-card .v {
+            color: #d4d4d4;
+            word-break: break-all;
+        }
+
+        .ev-card pre {
+            margin-top: 6px;
+            background: #111;
+            border: 1px solid #333;
+            border-radius: 4px;
+            padding: 8px;
+            white-space: pre-wrap;
+            word-break: break-all;
+            color: #b5cea8;
+            font-family: inherit;
+            font-size: 0.78rem;
+        }
+
+        .close-btn {
+            padding: 8px 16px;
+            background: rgba(255, 0, 0, 0.2);
+            border: 1px solid #ff3333;
+            color: #ff3333;
+            border-radius: 4px;
+            cursor: pointer;
+            font-family: inherit;
+            transition: all 0.3s;
+            font-weight: bold;
+        }
+
+        .close-btn:hover {
+            background: rgba(255, 0, 0, 0.4);
+            box-shadow: 0 0 10px #ff3333;
+        }
+
+        @media (max-width: 900px) {
+            .content-area {
+                grid-template-columns: 1fr;
+                height: auto;
+            }
+
+            .log-viewer {
+                height: 80vh;
+            }
+
+            .stat-row {
+                grid-template-columns: repeat(2, 1fr);
+            }
+        }
+    </style>
+</head>
+
+<body>
+    <div class="main-container" id="mainContainer">
+        <div class="header-bar">
+            <div class="user-info-left">
+                <div><strong>Utente:</strong> <span id="usernameDisplay">-</span></div>
+            </div>
+            <h1>Security Logs</h1>
+            <div class="logout-container">
+                <button onclick="window.location.href='dashboard.html'" class="close-btn">Chiudi</button>
+            </div>
+        </div>
+
+        <div class="content-area">
+            <!-- Pannello laterale: facet -->
+            <div class="files-panel">
+                <h3>Severità</h3>
+                <ul id="sevList" class="log-list"></ul>
+
+                <h3>Categorie</h3>
+                <ul id="catList" class="log-list"></ul>
+
+                <h3>Report</h3>
+                <div id="metaBox" class="meta-box">Caricamento...</div>
+            </div>
+
+            <!-- Viewer -->
+            <div class="log-viewer">
+                <div id="loadingOverlay">
+                    <div class="spinner"></div>
+                </div>
+
+                <div class="viewer-header">
+                    <div class="viewer-header-left">
+                        <span id="currentFileName">report.json</span>
+                        <span id="logCount"></span>
+                        <span id="filteredCount"></span>
+                    </div>
+                    <div class="viewer-header-right">
+                        <button class="btn-icon" onclick="loadReport()" title="Ricarica report">
+                            <i class="fa fa-rotate"></i> Aggiorna
+                        </button>
+                        <button class="btn-icon" onclick="exportCsv()" title="Esporta i risultati filtrati in CSV">
+                            <i class="fa fa-file-csv"></i> CSV
+                        </button>
+                        <button class="btn-icon" id="btnExpand" title="Espandi / Comprimi" onclick="toggleExpand()">
+                            <i class="fa fa-expand"></i> Espandi
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Card riepilogo (cliccabili = filtro severità) -->
+                <div class="stat-row" id="statRow"></div>
+
+                <!-- Toolbar filtri -->
+                <div class="filter-toolbar">
+                    <label for="searchInput"><i class="fa fa-search"></i>&nbsp;Cerca</label>
+                    <input id="searchInput" class="filter-input" type="text"
+                        placeholder="Titolo, descrizione, evidenze…" oninput="applyFilters()">
+
+                    <div class="filter-divider"></div>
+
+                    <label for="sevFilter"><i class="fa fa-triangle-exclamation"></i>&nbsp;Severità</label>
+                    <select id="sevFilter" class="filter-select" onchange="applyFilters()">
+                        <option value="">Tutte</option>
+                        <option value="critical">CRITICAL</option>
+                        <option value="high">HIGH</option>
+                        <option value="medium">MEDIUM</option>
+                        <option value="low">LOW</option>
+                    </select>
+
+                    <div class="filter-divider"></div>
+
+                    <label for="catFilter"><i class="fa fa-layer-group"></i>&nbsp;Categoria</label>
+                    <select id="catFilter" class="filter-select" onchange="applyFilters()">
+                        <option value="">Tutte</option>
+                    </select>
+
+                    <div class="filter-divider"></div>
+
+                    <label for="sortSelect"><i class="fa fa-arrow-down-wide-short"></i>&nbsp;Ordina</label>
+                    <select id="sortSelect" class="filter-select" onchange="onSortSelect()">
+                        <option value="severity:desc">Severità ↓</option>
+                        <option value="severity:asc">Severità ↑</option>
+                        <option value="count:desc">Occorrenze ↓</option>
+                        <option value="count:asc">Occorrenze ↑</option>
+                        <option value="title:asc">Titolo A→Z</option>
+                        <option value="title:desc">Titolo Z→A</option>
+                        <option value="category:asc">Categoria A→Z</option>
+                    </select>
+
+                    <div class="filter-divider"></div>
+
+                    <label class="toggle-wrap" title="Mostra ogni descrizione su una sola riga">
+                        <input type="checkbox" id="singleLineCheck" onchange="toggleSingleLine()">
+                        <span><i class="fa fa-minus"></i>&nbsp;Riga singola</span>
+                    </label>
+
+                    <label class="toggle-wrap" title="Maschera token / password nelle evidenze">
+                        <input type="checkbox" id="maskCheck" checked onchange="applyFilters()">
+                        <span><i class="fa fa-eye-slash"></i>&nbsp;Maschera</span>
+                    </label>
+
+                    <button class="btn-icon" onclick="resetFilters()" title="Azzera filtri" style="margin-left:auto;">
+                        <i class="fa fa-times"></i> Reset
+                    </button>
+                </div>
+
+                <div class="log-table-container" id="logTableContainer">
+                    <table class="log-table">
+                        <thead>
+                            <tr>
+                                <th data-key="severity" style="width:110px;">Severità<i class="arrow fa fa-sort"></i>
+                                </th>
+                                <th data-key="category" style="width:170px;">Categoria<i class="arrow fa fa-sort"></i>
+                                </th>
+                                <th data-key="title" style="width:230px;">Titolo<i class="arrow fa fa-sort"></i></th>
+                                <th data-key="description">Descrizione<i class="arrow fa fa-sort"></i></th>
+                                <th data-key="count" style="width:100px;" class="num">Occorr.<i
+                                        class="arrow fa fa-sort"></i></th>
+                                <th data-key="evidence" style="width:90px;" class="num">Evid.<i
+                                        class="arrow fa fa-sort"></i></th>
+                            </tr>
+                        </thead>
+                        <tbody id="logContent">
+                            <tr>
+                                <td colspan="6" style="text-align:center;color:#666;padding:40px;">Caricamento...</td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ── MODAL ── -->
+    <div id="detailOverlay" onclick="closeDetail()"></div>
+
+    <div id="detailPanel">
+        <div class="detail-handle">
+            <div class="detail-handle-title">
+                <i class="fa fa-shield-halved"></i>
+                Dettaglio finding
+                <span class="badge" id="detailLevelBadge"></span>
+            </div>
+
+            <div class="detail-search-bar">
+                <i class="fa fa-search"></i>
+                <input type="text" id="detailSearchInput" placeholder="Filtra evidenze…"
+                    oninput="renderDetailEvidence()">
+                <span class="detail-search-count" id="detailSearchCount"></span>
+            </div>
+
+            <div class="detail-handle-actions">
+                <button class="detail-btn" id="btnDetailExpand" onclick="toggleDetailExpand()"
+                    title="Allarga / Riduci pannello">
+                    <i class="fa fa-expand-alt"></i> Allarga
+                </button>
+                <button class="detail-btn" onclick="closeDetail()"><i class="fa fa-times"></i> Chiudi</button>
+            </div>
+        </div>
+
+        <div class="detail-meta">
+            <div class="detail-meta-item">
+                <span class="detail-meta-label">Titolo</span>
+                <span class="detail-meta-value" id="detailTitle">—</span>
+            </div>
+            <div class="detail-meta-item">
+                <span class="detail-meta-label">Categoria</span>
+                <span class="detail-meta-value" id="detailCategory">—</span>
+            </div>
+            <div class="detail-meta-item">
+                <span class="detail-meta-label">Occorrenze</span>
+                <span class="detail-meta-value" id="detailCount">—</span>
+            </div>
+        </div>
+
+        <div class="detail-body" id="detailBody"></div>
+    </div>
+
+    <script>
+        const API_URL_MARKET = "https://market-tunnel.fe-web.eu";
+        const credentials = {
+            username: localStorage.getItem('username'),
+            token: localStorage.getItem('token'),
+            language: localStorage.getItem('language') || 'it_IT'
+        };
+
+        const SEV_ORDER = { critical: 4, high: 3, medium: 2, low: 1 };
+        const SEV_LIST = ['critical', 'high', 'medium', 'low'];
+        const CAT_LABEL = {
+            repeated_errors: 'Errori ripetuti',
+            silent_components: 'Componenti silenti',
+            exposed_secrets: 'Segreti esposti'
+        };
+
+        let report = { meta: {}, findings: [] };
+        let sortKey = 'severity';
+        let sortDir = 'desc';
+        let isExpanded = false;
+        let selectedRow = null;
+        let currentFinding = null;
+        let detailIsExpanded = false;
+        let lastFiltered = [];
+
+        /* ────────────────────────── UTIL ────────────────────────── */
+        function escHtml(str) {
+            if (str === null || str === undefined) return '';
+            return String(str).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+        }
+        const escRe = s => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+        const catLabel = c => CAT_LABEL[c] || (c || '—').replace(/_/g, ' ');
+        const sevOf = f => (f.severity || '').toLowerCase();
+
+        function maskText(s) {
+            if (!document.getElementById('maskCheck').checked) return s;
+            return String(s)
+                .replace(/\b[0-9a-f]{24,}\b/gi, m => m.slice(0, 3) + '***' + m.slice(-2))
+                .replace(/(value\s*=\s*')[^']*(')/gi, '$1***$2');
+        }
+
+        function highlight(text, term) {
+            const safe = escHtml(text);
+            if (!term) return safe;
+            return safe.replace(new RegExp(`(${escRe(escHtml(term))})`, 'gi'), '<span class="highlight">$1</span>');
+        }
+
+        /* ────────────────────────── INIT ────────────────────────── */
+        async function init() {
+            if (!credentials.username) { window.location.href = 'index.html'; return; }
+            document.getElementById('usernameDisplay').textContent = credentials.username;
+            document.querySelectorAll('.log-table th[data-key]').forEach(th => {
+                th.addEventListener('click', () => setSort(th.dataset.key));
+            });
+            await loadReport();
+        }
+
+        /* ────────────────────────── CARICAMENTO ────────────────────────── */
+        async function loadReport() {
+            document.getElementById('loadingOverlay').style.display = 'flex';
+            const tbody = document.getElementById('logContent');
+            try {
+                const response = await fetch(`${API_URL_MARKET}/getlogsecurityfile`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        username: credentials.username,
+                        token: credentials.token,
+                        language: credentials.language,
+                        filename: 'report.json'
+                    })
+                });
+                const result = await response.json();
+                if (result.status !== 'ok') {
+                    tbody.innerHTML = `<tr><td colspan="6" style="color:red;padding:20px;">${escHtml(result.msg)}</td></tr>`;
+                    return;
+                }
+                report = normalizeReport(extractReport(result.data));
+                populateCategoryFilter();
+                renderSidePanel();
+                applyFilters();
+            } catch (e) {
+                tbody.innerHTML = `<tr><td colspan="6" style="color:red;padding:20px;">Errore caricamento report: ${escHtml(e.message)}</td></tr>`;
+            } finally {
+                document.getElementById('loadingOverlay').style.display = 'none';
+            }
+        }
+
+        /* Il servizio restituisce il file riga per riga ([{timestamp, level, module, message}]):
+           ricostruiamo il testo originale e lo parsiamo come JSON.
+           Se in futuro il servizio restituisse già l'oggetto/array dei finding, viene gestito comunque. */
+        function extractReport(data) {
+            if (typeof data === 'string') return JSON.parse(data);
+            if (data && !Array.isArray(data) && typeof data === 'object') return data;
+            if (Array.isArray(data)) {
+                if (data.length && data[0] && typeof data[0] === 'object' && 'category' in data[0] && !('message' in data[0])) {
+                    return { meta: {}, findings: data };
+                }
+                const text = data.map(l => (l.timestamp && l.level && l.module)
+                    ? `${l.timestamp} - ${l.level} - ${l.module} - ${l.message}`
+                    : (l.message ?? '')).join('\n');
+                return JSON.parse(text);
+            }
+            throw new Error('Formato dati non riconosciuto');
+        }
+
+        function normalizeReport(r) {
+            const findings = (r.findings || []).map((f, i) => ({
+                ...f,
+                _id: i,
+                severity: sevOf(f) || 'unknown',
+                evidence: Array.isArray(f.evidence) ? f.evidence : [],
+                count: Number.isFinite(f.count) ? f.count : (Array.isArray(f.evidence) ? f.evidence.length : 0),
+                _blob: ''
+            }));
+            findings.forEach(f => {
+                f._blob = [f.title, f.description, f.category, catLabel(f.category), JSON.stringify(f.evidence), JSON.stringify(f.metadata || {})]
+                    .join(' ').toLowerCase();
+            });
+            return { meta: r.meta || {}, findings };
+        }
+
+        /* ────────────────────────── PANNELLO LATERALE ────────────────────────── */
+        function renderSidePanel() {
+            const f = report.findings;
+
+            // Severità + stat card
+            const sevCounts = {};
+            SEV_LIST.forEach(s => sevCounts[s] = f.filter(x => x.severity === s).length);
+            const activeSev = document.getElementById('sevFilter').value;
+            const activeCat = document.getElementById('catFilter').value;
+
+            document.getElementById('statRow').innerHTML =
+                `<div class="stat-card ${!activeSev ? 'active' : ''}" data-sev="" onclick="setSevFilter('')">
+                    <div class="lbl">Totale</div><div class="val">${f.length}</div></div>` +
+                SEV_LIST.map(s => `<div class="stat-card ${activeSev === s ? 'active' : ''}" data-sev="${s}" onclick="setSevFilter('${s}')">
+                    <div class="lbl">${s}</div><div class="val">${sevCounts[s]}</div></div>`).join('');
+
+            document.getElementById('sevList').innerHTML = SEV_LIST.map(s =>
+                `<li class="log-item ${activeSev === s ? 'active' : ''}" onclick="setSevFilter('${s}')">
+                    <span class="dot" style="background:var(--sev-${s})"></span><span>${s.toUpperCase()}</span>
+                    <span class="count">${sevCounts[s]}</span></li>`).join('');
+
+            // Categorie
+            const cats = {};
+            f.forEach(x => cats[x.category] = (cats[x.category] || 0) + 1);
+            document.getElementById('catList').innerHTML = Object.keys(cats).sort().map(c =>
+                `<li class="log-item ${activeCat === c ? 'active' : ''}" data-cat="${escHtml(c)}">
+                    <i class="fa-solid fa-layer-group"></i><span>${escHtml(catLabel(c))}</span>
+                    <span class="count">${cats[c]}</span></li>`).join('') || '<p style="color:#666;font-size:0.8rem;">Nessuna categoria</p>';
+            document.querySelectorAll('#catList .log-item').forEach(li => {
+                li.onclick = () => setCatFilter(li.dataset.cat);
+            });
+
+            // Meta
+            const m = report.meta || {};
+            const dr = m.date_range || {};
+            const files = (m.files_analyzed || []).map(x => `<li>${escHtml(x)}</li>`).join('');
+            document.getElementById('metaBox').innerHTML = `
+                <div><b>Generato:</b> ${escHtml(fmtTs(m.generated_at))}</div>
+                <div><b>Periodo:</b> ${escHtml(fmtTs(dr.start))} → ${escHtml(fmtTs(dr.end))}</div>
+                <div><b>Voci analizzate:</b> ${escHtml(m.entries_count ?? '—')}</div>
+                <div><b>Cartella log:</b> ${escHtml(m.log_dir || '—')}</div>
+                <div><b>File (${escHtml(m.files_count ?? (m.files_analyzed || []).length)}):</b></div>
+                <ul>${files}</ul>`;
+        }
+
+        function fmtTs(s) {
+            if (!s) return '—';
+            return String(s).replace('T', ' ').replace(/\.\d+$/, '');
+        }
+
+        function populateCategoryFilter() {
+            const sel = document.getElementById('catFilter');
+            const cur = sel.value;
+            const cats = [...new Set(report.findings.map(f => f.category).filter(Boolean))].sort();
+            sel.innerHTML = '<option value="">Tutte</option>' +
+                cats.map(c => `<option value="${escHtml(c)}">${escHtml(catLabel(c))}</option>`).join('');
+            sel.value = cats.includes(cur) ? cur : '';
+        }
+
+        function setSevFilter(s) {
+            const el = document.getElementById('sevFilter');
+            el.value = (el.value === s) ? '' : s;
+            applyFilters();
+        }
+
+        function setCatFilter(c) {
+            const el = document.getElementById('catFilter');
+            el.value = (el.value === c) ? '' : c;
+            applyFilters();
+        }
+
+        /* ────────────────────────── ORDINAMENTO ────────────────────────── */
+        function setSort(key) {
+            if (sortKey === key) sortDir = sortDir === 'asc' ? 'desc' : 'asc';
+            else { sortKey = key; sortDir = (key === 'severity' || key === 'count' || key === 'evidence') ? 'desc' : 'asc'; }
+            syncSortSelect();
+            applyFilters();
+        }
+
+        function onSortSelect() {
+            const [k, d] = document.getElementById('sortSelect').value.split(':');
+            sortKey = k; sortDir = d;
+            applyFilters();
+        }
+
+        function syncSortSelect() {
+            const sel = document.getElementById('sortSelect');
+            const v = `${sortKey}:${sortDir}`;
+            sel.value = [...sel.options].some(o => o.value === v) ? v : sel.value;
+        }
+
+        function sortValue(f, key) {
+            switch (key) {
+                case 'severity': return SEV_ORDER[f.severity] || 0;
+                case 'count': return f.count || 0;
+                case 'evidence': return f.evidence.length;
+                default: return String(f[key] ?? '').toLowerCase();
+            }
+        }
+
+        function sortFindings(list) {
+            const dir = sortDir === 'asc' ? 1 : -1;
+            return [...list].sort((a, b) => {
+                const va = sortValue(a, sortKey), vb = sortValue(b, sortKey);
+                let c = (typeof va === 'number') ? va - vb : va.localeCompare(vb, 'it');
+                if (c === 0 && sortKey !== 'severity') c = (SEV_ORDER[b.severity] || 0) - (SEV_ORDER[a.severity] || 0);
+                if (c === 0) c = (b.count || 0) - (a.count || 0);
+                return c * dir;
+            });
+        }
+
+        function updateSortHeaders() {
+            document.querySelectorAll('.log-table th[data-key]').forEach(th => {
+                const on = th.dataset.key === sortKey;
+                th.classList.toggle('sorted', on);
+                th.querySelector('.arrow').className = 'arrow fa ' + (on ? (sortDir === 'asc' ? 'fa-sort-up' : 'fa-sort-down') : 'fa-sort');
+            });
+        }
+
+        /* ────────────────────────── FILTRI ────────────────────────── */
+        function applyFilters() {
+            const search = document.getElementById('searchInput').value.trim().toLowerCase();
+            const sev = document.getElementById('sevFilter').value;
+            const cat = document.getElementById('catFilter').value;
+
+            const filtered = report.findings.filter(f =>
+                (!sev || f.severity === sev) &&
+                (!cat || f.category === cat) &&
+                (!search || f._blob.includes(search)));
+
+            lastFiltered = sortFindings(filtered);
+            renderRows(lastFiltered, search);
+            updateSortHeaders();
+            renderSidePanel();
+
+            document.getElementById('logCount').textContent = `Finding: ${report.findings.length}`;
+            const fc = document.getElementById('filteredCount');
+            fc.textContent = filtered.length !== report.findings.length ? `(${filtered.length} filtrati)` : '';
+        }
+
+        function resetFilters() {
+            document.getElementById('searchInput').value = '';
+            document.getElementById('sevFilter').value = '';
+            document.getElementById('catFilter').value = '';
+            sortKey = 'severity'; sortDir = 'desc';
+            document.getElementById('sortSelect').value = 'severity:desc';
+            applyFilters();
+        }
+
+        /* ────────────────────────── RIGHE ────────────────────────── */
+        function renderRows(list, term) {
+            const tbody = document.getElementById('logContent');
+            tbody.innerHTML = '';
+            selectedRow = null;
+
+            if (!list.length) {
+                tbody.innerHTML = '<tr><td colspan="6" style="text-align:center;color:#666;padding:30px;">Nessun risultato trovato.</td></tr>';
+                return;
+            }
+
+            list.forEach(f => {
+                const tr = document.createElement('tr');
+                tr.innerHTML = `
+                    <td><span class="badge ${f.severity}">${escHtml(f.severity)}</span></td>
+                    <td class="cat-tag">${highlight(catLabel(f.category), term)}</td>
+                    <td>${highlight(f.title, term)}</td>
+                    <td class="msg">${highlight(maskText(f.description || ''), term)}</td>
+                    <td class="num">${escHtml(f.count)}</td>
+                    <td class="num">${f.evidence.length}</td>`;
+                tr.addEventListener('click', () => openDetail(f, tr));
+                tbody.appendChild(tr);
+            });
+        }
+
+        /* ────────────────────────── DETTAGLIO ────────────────────────── */
+        function openDetail(f, tr) {
+            if (selectedRow) selectedRow.classList.remove('row-selected');
+            selectedRow = tr;
+            tr.classList.add('row-selected');
+            currentFinding = f;
+
+            const badge = document.getElementById('detailLevelBadge');
+            badge.textContent = f.severity;
+            badge.className = 'badge ' + f.severity;
+
+            document.getElementById('detailTitle').textContent = f.title || '—';
+            document.getElementById('detailCategory').textContent = catLabel(f.category);
+            document.getElementById('detailCount').textContent = f.count;
+            document.getElementById('detailSearchInput').value = '';
+
+            renderDetailEvidence();
+
+            document.getElementById('detailPanel').classList.add('open');
+            document.getElementById('detailOverlay').classList.add('open');
+            document.body.style.overflow = 'hidden';
+        }
+
+        function renderDetailEvidence() {
+            const f = currentFinding;
+            if (!f) return;
+            const term = document.getElementById('detailSearchInput').value.trim().toLowerCase();
+
+            const md = f.metadata || {};
+            const metaHtml = Object.keys(md).map(k => {
+                const v = Array.isArray(md[k]) ? md[k] : [md[k]];
+                return `<div style="margin-bottom:4px;"><span style="color:#888;">${escHtml(k)}:</span> ` +
+                    v.map(x => `<span class="chip">${escHtml(typeof x === 'object' ? JSON.stringify(x) : x)}</span>`).join('') + `</div>`;
+            }).join('');
+
+            const evs = f.evidence.filter(e => !term || JSON.stringify(e).toLowerCase().includes(term));
+
+            const evHtml = evs.map(e => {
+                const rows = Object.keys(e).filter(k => k !== 'snippet').map(k =>
+                    `<div class="kv"><span class="k">${escHtml(k)}</span><span class="v">${highlight(maskText(typeof e[k] === 'object' ? JSON.stringify(e[k]) : e[k]), term)}</span></div>`).join('');
+                const snip = e.snippet ? `<pre>${highlight(maskText(e.snippet.trim()), term)}</pre>` : '';
+                return `<div class="ev-card">${rows}${snip}</div>`;
+            }).join('') || '<div style="color:#666;">Nessuna evidenza.</div>';
+
+            document.getElementById('detailSearchCount').textContent =
+                f.evidence.length ? `${evs.length}/${f.evidence.length}` : '';
+
+            document.getElementById('detailBody').innerHTML = `
+                <h4>Descrizione</h4>
+                <div class="detail-desc">${escHtml(maskText(f.description || '—'))}</div>
+                ${metaHtml ? `<h4>Metadata</h4>${metaHtml}` : ''}
+                <h4>Evidenze (${f.evidence.length}${f.count > f.evidence.length ? ` di ${f.count} occorrenze` : ''})</h4>
+                ${evHtml}`;
+        }
+
+        function closeDetail() {
+            document.getElementById('detailPanel').classList.remove('open');
+            document.getElementById('detailOverlay').classList.remove('open');
+            document.body.style.overflow = '';
+            if (selectedRow) { selectedRow.classList.remove('row-selected'); selectedRow = null; }
+            if (detailIsExpanded) toggleDetailExpand();
+        }
+
+        function toggleDetailExpand() {
+            detailIsExpanded = !detailIsExpanded;
+            const panel = document.getElementById('detailPanel');
+            const btn = document.getElementById('btnDetailExpand');
+            if (detailIsExpanded) {
+                panel.style.width = 'calc(100vw - 40px)';
+                panel.style.maxHeight = 'calc(100vh - 40px)';
+                btn.innerHTML = '<i class="fa fa-compress-alt"></i> Riduci';
+                btn.classList.add('active-btn');
+            } else {
+                panel.style.width = '900px';
+                panel.style.maxHeight = 'calc(100vh - 60px)';
+                btn.innerHTML = '<i class="fa fa-expand-alt"></i> Allarga';
+                btn.classList.remove('active-btn');
+            }
+        }
+
+        document.addEventListener('keydown', e => {
+            if (e.key === 'Escape') closeDetail();
+        });
+
+        /* ────────────────────────── EXPORT CSV ────────────────────────── */
+        function exportCsv() {
+            if (!lastFiltered.length) return;
+            const q = v => `"${String(v ?? '').replace(/"/g, '""').replace(/\r?\n/g, ' ')}"`;
+            const rows = [['severity', 'category', 'title', 'description', 'count', 'evidence']];
+            lastFiltered.forEach(f => rows.push([f.severity, f.category, f.title, maskText(f.description || ''), f.count, f.evidence.length]));
+            const csv = '﻿' + rows.map(r => r.map(q).join(';')).join('\r\n');
+            const a = document.createElement('a');
+            a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }));
+            a.download = 'security-report.csv';
+            a.click();
+            URL.revokeObjectURL(a.href);
+        }
+
+        /* ────────────────────────── SINGLE LINE / ESPANDI ────────────────────────── */
+        function toggleSingleLine() {
+            document.getElementById('logTableContainer')
+                .classList.toggle('single-line', document.getElementById('singleLineCheck').checked);
+        }
+
+        function toggleExpand() {
+            isExpanded = !isExpanded;
+            document.body.classList.toggle('is-expanded', isExpanded);
+            const btn = document.getElementById('btnExpand');
+            if (isExpanded) {
+                btn.innerHTML = '<i class="fa fa-compress"></i> Comprimi';
+                btn.classList.add('active-btn');
+            } else {
+                btn.innerHTML = '<i class="fa fa-expand"></i> Espandi';
+                btn.classList.remove('active-btn');
+            }
+        }
+
+        window.onload = init;
+    </script>
+</body>
+
+</html>
