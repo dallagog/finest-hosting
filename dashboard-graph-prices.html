@@ -4,7 +4,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Market Trend 0.1</title>
+    <title>Market Trend 0.2</title>
     <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
     <link rel="icon" type="image/png" href="images/icon-finest.png">
@@ -151,6 +151,16 @@
             width: 100%;
             outline: none;
             transition: border-bottom 0.3s;
+            /* Titolo sempre completo: va a capo e cresce in altezza invece di essere tagliato */
+            display: block;
+            box-sizing: border-box;
+            padding: 0;
+            margin: 0;
+            resize: none;
+            overflow: hidden;
+            white-space: pre-wrap;
+            overflow-wrap: anywhere;
+            line-height: 1.25;
         }
 
         .header-title-input:focus {
@@ -790,7 +800,8 @@
         </div>
 
         <div class="header-center">
-            <input type="text" id="page-title-input" class="header-title-input" placeholder="Titolo Grafico">
+            <textarea id="page-title-input" class="header-title-input" placeholder="Titolo Grafico" rows="1"
+                spellcheck="false"></textarea>
             <div class="instrument-card">
                 <div class="instrument-title-row">
                     <div id="hdr-var-exchange" class="hdr-var-group"></div>
@@ -2440,6 +2451,23 @@
             }
         }
 
+        // Adatta l'altezza del titolo al contenuto, così non viene mai tagliato
+        function autosizeTitle() {
+            const el = document.getElementById('page-title-input');
+            if (!el) return;
+            el.style.height = 'auto';
+            el.style.height = el.scrollHeight + 'px';
+        }
+
+        (function setupTitleAutosize() {
+            const el = document.getElementById('page-title-input');
+            if (!el) return;
+            el.addEventListener('input', autosizeTitle);
+            // Il titolo è su una sola riga logica: Invio non inserisce a capo
+            el.addEventListener('keydown', e => { if (e.key === 'Enter') e.preventDefault(); });
+            window.addEventListener('resize', autosizeTitle);
+        })();
+
         async function init() {
             document.getElementById('username-display').textContent = username;
 
@@ -2461,6 +2489,8 @@
             document.getElementById('btn-confirm').textContent = getTranslation('int.apply') || 'Applica';
 
             document.getElementById('page-title-input').value = initialTitle || getTranslation('int.trend.market') || "Market Trend";
+            autosizeTitle();
+            if (document.fonts && document.fonts.ready) document.fonts.ready.then(autosizeTitle);
 
             document.getElementById('close-btn').textContent = getTranslation('int.close') || 'Close';
             if (document.getElementById('user-label-text')) document.getElementById('user-label-text').textContent = (getTranslation('int.user') || 'User') + ':';

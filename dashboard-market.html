@@ -4,7 +4,7 @@
 <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Market 0.1</title>
+    <title>Market 0.2</title>
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
     <link rel="icon" type="image/png" href="images/icon-finest.png">
     <style>
@@ -976,6 +976,97 @@
             }
         }
 
+        // ========== MARKET DATA CACHE & PRICE GUARD ==========
+        // Campi di mercato che possono mancare nei dati iniziali (prima dell'aggiornamento online).
+        const MARKET_FIELDS = ['$price_mkt', '$exchange_mkt', '$price_mkt_type', '$price_type', 'market', 'code_market'];
+        const PRICE_SCALE_ERROR = 1000000;  // fattore d'errore osservato sul prezzo di mercato
+        const PRICE_OUTLIER_RATIO = 10000;  // prezzo / riferimento oltre questa soglia = anomalo
+        let marketCache = null;             // { ticker: { campo: valore } } ultimo dato di mercato valido
+
+        function marketCacheKey() {
+            return `mkt_data_cache_${credentials.username || 'default'}`;
+        }
+
+        function loadMarketCache() {
+            if (marketCache) return marketCache;
+            marketCache = {};
+            try {
+                const saved = localStorage.getItem(marketCacheKey());
+                if (saved) marketCache = JSON.parse(saved) || {};
+            } catch (e) { marketCache = {}; }
+            return marketCache;
+        }
+
+        function saveMarketCache() {
+            try { localStorage.setItem(marketCacheKey(), JSON.stringify(loadMarketCache())); } catch (e) { /* quota o storage non disponibile: ignora */ }
+        }
+
+        function isEmptyVal(v) {
+            return v === undefined || v === null || v === '';
+        }
+
+        function toNum(v) {
+            if (typeof v === 'number') return v;
+            if (typeof v === 'string') return parseFloat(v.replace(',', '.'));
+            return NaN;
+        }
+
+        // Interpreta il testo di una cella editata (es. "1.234,567" oppure "1,234.567" oppure "2,22")
+        function parseLocaleNumber(text) {
+            const s = String(text).trim().replace(/\s/g, '');
+            if (!s) return NaN;
+            const lastDot = s.lastIndexOf('.');
+            const lastComma = s.lastIndexOf(',');
+            if (lastDot >= 0 && lastComma >= 0) {
+                // l'ultimo separatore è il decimale, l'altro è il separatore delle migliaia
+                const dec = lastDot > lastComma ? '.' : ',';
+                const grp = dec === '.' ? ',' : '.';
+                return parseFloat(s.split(grp).join('').replace(dec, '.'));
+            }
+            return parseFloat(s.replace(',', '.'));
+        }
+
+        // Se il dato in arrivo non contiene i campi di mercato, riusa gli ultimi noti
+        function applyMarketCache(item) {
+            const cached = loadMarketCache()[item.id_instrument];
+            if (!cached) return;
+            MARKET_FIELDS.forEach(f => {
+                if (isEmptyVal(item[f]) && !isEmptyVal(cached[f])) item[f] = cached[f];
+            });
+        }
+
+        // Corregge un prezzo di mercato gonfiato (es. x1.000.000) confrontandolo con
+        // l'ultimo prezzo valido o, in mancanza, con il prezzo di costo.
+        function sanitizeMarketPrice(item) {
+            const price = toNum(item['$price_mkt']);
+            if (isNaN(price) || price <= 0) return;
+
+            const cached = loadMarketCache()[item.id_instrument];
+            const lastGood = cached ? toNum(cached['$price_mkt']) : NaN;
+            const costPrice = toNum(item['$price_cost']);
+            const hasLastGood = !isNaN(lastGood) && lastGood > 0;
+            const ref = hasLastGood ? lastGood : ((!isNaN(costPrice) && costPrice > 0) ? costPrice : null);
+            if (!ref || price / ref < PRICE_OUTLIER_RATIO) return; // plausibile
+
+            const rescaled = price / PRICE_SCALE_ERROR;
+            let fixed = null;
+            if (rescaled / ref > 0.01 && rescaled / ref < 100) fixed = rescaled;  // era scalato x1.000.000
+            else if (hasLastGood) fixed = lastGood;                               // valore non spiegabile: tieni l'ultimo valido
+            if (fixed === null) return;
+
+            console.warn(`[PriceGuard] ${item.id_instrument}: $price_mkt anomalo ${item['$price_mkt']} -> ${fixed} (rif. ${ref})`);
+            item['$price_mkt'] = fixed;
+        }
+
+        // Memorizza l'ultimo dato di mercato valido dello strumento
+        function rememberMarketData(item) {
+            const price = toNum(item['$price_mkt']);
+            if (isNaN(price) || price <= 0) return;
+            const entry = {};
+            MARKET_FIELDS.forEach(f => { if (!isEmptyVal(item[f])) entry[f] = item[f]; });
+            loadMarketCache()[item.id_instrument] = entry;
+        }
+
         // ========== PORTFOLIO DATA ==========
         async function loadPortfolio(render = true) {
             try {
@@ -1049,7 +1140,10 @@
                 Object.keys(item).forEach(key => {
                     out[key] = parseVal(item[key]);
                 });
+                applyMarketCache(out);      // dati di mercato mancanti -> ultimi noti
+                sanitizeMarketPrice(out);   // blocca prezzi anomali (x1.000.000)
                 recalculateItem(out);
+                rememberMarketData(out);
                 return out;
             };
 
@@ -1080,6 +1174,8 @@
                     portfolioData.push(normalizeItem(flat));
                 });
             }
+
+            saveMarketCache();
 
             if (portfolioData.length > 0) {
                 // Costruisci le colonne: prima id_instrument, poi in ordine preferenziale
@@ -1651,9 +1747,12 @@
             }
 
             const qty = parseFloat(qtyRaw);
-            const priceMkt = parseFloat(priceMktRaw);
-            const priceUnit = (priceUnitRaw !== null && priceUnitRaw !== undefined) ? parseFloat(priceUnitRaw) : 1;
-            const exchMkt = (exchMktRaw !== null && exchMktRaw !== undefined) ? parseFloat(exchMktRaw) : 1;
+            const priceMkt = toNum(priceMktRaw);
+            // divisore prezzo e cambio devono essere > 0, altrimenti 1 (evita moltiplicazioni anomale)
+            let priceUnit = (priceUnitRaw !== null && priceUnitRaw !== undefined) ? toNum(priceUnitRaw) : 1;
+            if (!isFinite(priceUnit) || priceUnit <= 0) priceUnit = 1;
+            let exchMkt = (exchMktRaw !== null && exchMktRaw !== undefined) ? toNum(exchMktRaw) : 1;
+            if (!isFinite(exchMkt) || exchMkt <= 0) exchMkt = 1;
 
             if (isNaN(qty) || isNaN(priceMkt)) {
                 item['CTVMKTTQ'] = null;
@@ -1692,13 +1791,19 @@
             const item = portfolioData.find(i => (i.id_instrument || i.Ticker) === ticker);
             if (!item) return;
 
-            const val = parseFloat(newValue.replace(',', '.'));
+            const val = parseLocaleNumber(newValue);
             if (isNaN(val)) return;
+
+            // Il blur senza modifiche reali non deve toccare il dato (la cella mostra 3 decimali)
+            const current = toNum(item[col]);
+            if (!isNaN(current) && val.toFixed(3) === current.toFixed(3)) return;
 
             item[col] = val;
 
             // Recalculate
             recalculateItem(item);
+            rememberMarketData(item);
+            saveMarketCache();
 
             renderTable();
         }
