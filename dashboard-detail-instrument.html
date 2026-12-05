@@ -4,7 +4,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Instrument 0.2</title>
+    <title>Instrument 0.1</title>
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
     <link rel="icon" type="image/png" href="images/icon-finest.png">
     <style>
@@ -223,7 +223,7 @@
         let translations = {};
         let currentInstrumentId = null;
         let currentInstrumentName = '';
-        let currentInstrumentCurrency = ''; // Divisa del titolo
+        let currentInstrumentCurrency = '';
 
         // ========== SETUP & UTIL ==========
         function getURLParams() {
@@ -355,6 +355,7 @@
             const API_URL_MARKET = 'https://market-tunnel.fe-web.eu';
             const endpoint = `${API_URL_MARKET}/getinstrument`;
 
+            // Il payload deve combaciare ESATTAMENTE con il modello InstrumentRequest del backend
             const payload = {
                 username: credentials.username,
                 token: credentials.token,
@@ -398,13 +399,8 @@
             console.log(LOG_PREFIX, 'loadData -> response.type:', response.type);
             console.log(LOG_PREFIX, 'loadData -> response.url:', response.url);
             console.log(LOG_PREFIX, 'loadData -> response.redirected:', response.redirected);
-            try {
-                console.log(LOG_PREFIX, 'loadData -> response.headers:', [...response.headers.entries()]);
-            } catch (hErr) {
-                console.warn(LOG_PREFIX, 'loadData -> impossibile leggere headers (CORS?):', hErr);
-            }
 
-            // --- STEP 2: body come testo (per vedere anche HTML di errore del gateway) ---
+            // --- STEP 2: body come testo ---
             let rawText = '';
             try {
                 rawText = await response.text();
@@ -445,7 +441,6 @@
                 return;
             }
 
-            // Il backend restituisce "data" come oggetto strumento (o lista vuota se non trovato)
             const instrument = data.data;
             console.log(LOG_PREFIX, 'loadData -> instrument:', instrument);
             console.log(LOG_PREFIX, 'loadData -> instrument type:', Array.isArray(instrument) ? 'array' : typeof instrument);
@@ -560,11 +555,8 @@
             console.log(LOG_PREFIX, 'init -> START');
             const params = getURLParams();
             try {
-                console.log(LOG_PREFIX, 'init -> loadTranslations...');
                 await loadTranslations(credentials.language);
-                console.log(LOG_PREFIX, 'init -> updateUserInfo...');
                 await updateUserInfo();
-                console.log(LOG_PREFIX, 'init -> loadData...');
                 await loadData(params.id_instrument);
                 console.log(LOG_PREFIX, 'init -> DONE');
             } catch (e) {
