@@ -4,7 +4,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Instrument 0.2</title>
+    <title>Instrument 0.1</title>
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
     <link rel="icon" type="image/png" href="images/icon-finest.png">
     <style>
@@ -136,41 +136,69 @@
             margin: 20px 0;
         }
 
-        table {
+        /* ============ LAYOUT A DUE COLONNE ============ */
+        .two-column-layout {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 30px;
+            margin-top: 20px;
+            align-items: start;
+        }
+
+        .column {
+            min-width: 0;
+            /* evita overflow delle celle */
+        }
+
+        .column-title {
+            font-size: 0.85em;
+            font-weight: 700;
+            text-transform: uppercase;
+            letter-spacing: 1.5px;
+            color: #666;
+            padding: 6px 4px 10px 4px;
+            border-bottom: 2px solid #e0e0e0;
+            margin-bottom: 8px;
+        }
+
+        .details-table {
             width: 100%;
             border-collapse: collapse;
-            margin-top: 20px;
         }
 
-        th,
-        td {
-            padding: 12px 15px;
+        .details-table th,
+        .details-table td {
+            padding: 10px 12px;
             text-align: left;
             border-bottom: 1px solid #eee;
+            vertical-align: top;
         }
 
-        th {
+        .details-table th {
             background-color: #f0f0f0;
             font-weight: 600;
-            width: 30%;
+            width: 38%;
+            word-break: break-word;
         }
 
-        td {
+        .details-table td {
             color: #333;
+            word-break: break-word;
         }
 
-        /* Stile per i link esterni (provider_prices, provider_fundamentals, ecc.) */
+        /* Link esterni */
         td a.external-link {
             color: #0066cc;
             text-decoration: none;
             display: inline-flex;
-            align-items: center;
+            align-items: flex-start;
             gap: 6px;
             padding: 3px 8px;
             border-radius: 4px;
             transition: background 0.2s, color 0.2s;
             word-break: break-all;
             line-height: 1.4;
+            max-width: 100%;
         }
 
         td a.external-link:hover {
@@ -183,6 +211,7 @@
             font-size: 11px;
             opacity: 0.7;
             flex-shrink: 0;
+            margin-top: 3px;
         }
 
         .instrument-header {
@@ -199,6 +228,14 @@
             font-weight: 700;
             color: #000;
             margin-bottom: 5px;
+        }
+
+        /* Responsive: una colonna sotto i 900px */
+        @media (max-width: 900px) {
+            .two-column-layout {
+                grid-template-columns: 1fr;
+                gap: 20px;
+            }
         }
     </style>
 </head>
@@ -234,16 +271,31 @@
             <div id="instrumentHeader" class="instrument-header">
                 <div id="instrumentIdDisplay" class="instrument-id"></div>
             </div>
-            <table id="detailsTable">
-                <tbody id="detailsBody">
-                </tbody>
-            </table>
+
+            <div class="two-column-layout">
+                <!-- Colonna SINISTRA: campi normali -->
+                <div class="column column-left">
+                    <div class="column-title">Dettagli</div>
+                    <table class="details-table">
+                        <tbody id="detailsBodyLeft"></tbody>
+                    </table>
+                </div>
+
+                <!-- Colonna DESTRA: campi con link -->
+                <div class="column column-right">
+                    <div class="column-title">Link / Fonti</div>
+                    <table class="details-table">
+                        <tbody id="detailsBodyRight"></tbody>
+                    </table>
+                </div>
+            </div>
         </div>
     </div>
 
     <script>
         // ========== GLOBALS ==========
         const LOG_PREFIX = '[GETINSTRUMENT]';
+        const LINK_LABEL_MAX_LEN = 70; // lunghezza massima label link (prima dei "...")
         let credentials = { username: '', token: '', language: '' };
         let availableLanguages = [];
         let translations = {};
@@ -290,7 +342,6 @@
             const trimmed = val.trim();
             if (!trimmed) return null;
 
-            // Formato 1: array JSON serializzato come stringa
             if (trimmed.startsWith('[') && trimmed.endsWith(']')) {
                 try {
                     const parsed = JSON.parse(trimmed);
@@ -301,12 +352,10 @@
                         return urls.length > 0 ? urls : null;
                     }
                 } catch (e) {
-                    // Non è JSON valido: si prova il fallback single-URL sotto
                     console.warn(LOG_PREFIX, 'tryParseUrlList -> parse fallito, fallback:', e && e.message);
                 }
             }
 
-            // Formato 2: singolo URL
             if (/^https?:\/\/\S+$/i.test(trimmed)) {
                 return [trimmed];
             }
@@ -315,13 +364,22 @@
         }
 
         /**
-         * Etichetta compatta per un URL: usa l'hostname senza "www.".
-         * Se il parsing fallisce, mostra l'URL originale.
+         * Etichetta estesa per un URL: hostname (senza "www.") + pathname (senza query).
+         * Tronca a LINK_LABEL_MAX_LEN caratteri aggiungendo "…" se necessario.
          */
         function urlLabel(u) {
             try {
                 const url = new URL(u);
-                return url.hostname.replace(/^www\./i, '');
+                const host = url.hostname.replace(/^www\./i, '');
+                let path = url.pathname || '';
+                // Rimuove lo slash finale se non è root
+                if (path.length > 1) path = path.replace(/\/$/, '');
+                if (path === '/') path = '';
+                let label = host + path;
+                if (label.length > LINK_LABEL_MAX_LEN) {
+                    label = label.substring(0, LINK_LABEL_MAX_LEN - 1) + '…';
+                }
+                return label;
             } catch (e) {
                 return u;
             }
@@ -339,7 +397,7 @@
             a.href = href;
             a.title = href;                          // tooltip con URL completo
             a.target = '_blank';                     // apre nel browser di default
-            a.rel = 'noopener noreferrer';           // sicurezza
+            a.rel = 'noopener noreferrer';
             a.className = 'external-link';
 
             const icon = document.createElement('i');
@@ -467,12 +525,10 @@
 
             console.log(LOG_PREFIX, 'loadData -> endpoint:', endpoint);
             console.log(LOG_PREFIX, 'loadData -> payload:', JSON.stringify(payload, null, 2));
-            console.log(LOG_PREFIX, 'loadData -> page origin:', window.location.origin);
 
             let response;
             const t0 = performance.now();
             try {
-                console.log(LOG_PREFIX, 'loadData -> invoking fetch...');
                 response = await fetch(endpoint, {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json' },
@@ -484,11 +540,6 @@
                 console.error(LOG_PREFIX, 'loadData -> fetchErr.name:', fetchErr && fetchErr.name);
                 console.error(LOG_PREFIX, 'loadData -> fetchErr.message:', fetchErr && fetchErr.message);
                 console.error(LOG_PREFIX, 'loadData -> fetchErr.stack:', fetchErr && fetchErr.stack);
-                console.error(LOG_PREFIX, 'loadData -> Possibili cause:');
-                console.error(LOG_PREFIX, '  1) CORS: il server non risponde con Access-Control-Allow-Origin per', window.location.origin);
-                console.error(LOG_PREFIX, '  2) Host/porta non raggiungibile o DNS errato:', API_URL_MARKET);
-                console.error(LOG_PREFIX, '  3) Mixed content / certificato TLS non valido');
-                console.error(LOG_PREFIX, '  4) Estensione browser / adblock che blocca la richiesta');
                 showError(`Errore di rete/CORS verso ${endpoint}: ${fetchErr && fetchErr.message}`);
                 console.groupEnd();
                 return;
@@ -498,8 +549,6 @@
             console.log(LOG_PREFIX, `loadData -> fetch OK in ${elapsed}ms`);
             console.log(LOG_PREFIX, 'loadData -> response.status:', response.status, response.statusText);
             console.log(LOG_PREFIX, 'loadData -> response.type:', response.type);
-            console.log(LOG_PREFIX, 'loadData -> response.url:', response.url);
-            console.log(LOG_PREFIX, 'loadData -> response.redirected:', response.redirected);
 
             let rawText = '';
             try {
@@ -525,7 +574,6 @@
                 data = JSON.parse(rawText);
             } catch (parseErr) {
                 console.error(LOG_PREFIX, 'loadData -> JSON parse error:', parseErr);
-                console.error(LOG_PREFIX, 'loadData -> raw body non parsabile:', rawText);
                 showError(`Risposta non JSON: ${parseErr.message}`);
                 console.groupEnd();
                 return;
@@ -542,10 +590,6 @@
 
             const instrument = data.data;
             console.log(LOG_PREFIX, 'loadData -> instrument:', instrument);
-            console.log(LOG_PREFIX, 'loadData -> instrument type:', Array.isArray(instrument) ? 'array' : typeof instrument);
-            if (instrument && typeof instrument === 'object' && !Array.isArray(instrument)) {
-                console.log(LOG_PREFIX, 'loadData -> instrument keys:', Object.keys(instrument));
-            }
 
             if (instrument && typeof instrument === 'object' && !Array.isArray(instrument) && Object.keys(instrument).length > 0) {
                 renderDetails(instrument);
@@ -559,12 +603,13 @@
 
         function renderDetails(instrument) {
             console.log(LOG_PREFIX, 'renderDetails -> START, keys:', Object.keys(instrument));
-            const tbody = document.getElementById('detailsBody');
-            tbody.innerHTML = '';
+            const leftBody = document.getElementById('detailsBodyLeft');
+            const rightBody = document.getElementById('detailsBodyRight');
+            leftBody.innerHTML = '';
+            rightBody.innerHTML = '';
 
             currentInstrumentName = instrument.instrument_description || '';
             currentInstrumentCurrency = instrument.id_currency || instrument.currency || 'EUR';
-            console.log(LOG_PREFIX, 'renderDetails -> name:', currentInstrumentName, 'currency:', currentInstrumentCurrency);
 
             document.getElementById('instrumentIdDisplay').textContent =
                 `${instrument.id_instrument || ''} - ${currentInstrumentName}`;
@@ -604,9 +649,18 @@
                 if (indexB !== -1) return 1;
                 return a.localeCompare(b);
             });
-            console.log(LOG_PREFIX, 'renderDetails -> sortedKeys:', sortedKeys);
+
+            let leftCount = 0;
+            let rightCount = 0;
 
             sortedKeys.forEach(key => {
+                const val = instrument[key];
+
+                // Routing: se è una lista di URL -> colonna destra, altrimenti sinistra
+                const urls = tryParseUrlList(val);
+                const isLinkField = !!urls;
+                const targetBody = isLinkField ? rightBody : leftBody;
+
                 const tr = document.createElement('tr');
                 const th = document.createElement('th');
 
@@ -619,24 +673,18 @@
                 th.textContent = translatedKey;
 
                 const td = document.createElement('td');
-                let val = instrument[key];
 
-                // ---- 1) Prova a interpretare il valore come lista di URL ----
-                const urls = tryParseUrlList(val);
-                if (urls) {
-                    console.log(LOG_PREFIX, `renderDetails -> campo "${key}" contiene ${urls.length} URL`, urls);
+                if (isLinkField) {
+                    console.log(LOG_PREFIX, `renderDetails -> campo "${key}" -> RIGHT (${urls.length} URL)`, urls);
                     urls.forEach((u, idx) => {
                         if (idx > 0) td.appendChild(document.createElement('br'));
                         const a = buildExternalLink(u);
-                        if (a) {
-                            td.appendChild(a);
-                        } else {
-                            // Fallback: testo semplice se l'URL non è valido
-                            td.appendChild(document.createTextNode(u));
-                        }
+                        if (a) td.appendChild(a);
+                        else td.appendChild(document.createTextNode(u));
                     });
+                    rightCount++;
                 } else {
-                    // ---- 2) Formattazione numerica originale (non-URL) ----
+                    // formattazione numerica originale
                     if (val !== null && val !== undefined) {
                         if (typeof val === 'number' || (!isNaN(parseFloat(val)) && (key.includes('price') || key.includes('value') || key.includes('return') || key.includes('divisor')))) {
                             const numVal = typeof val === 'number' ? val : parseFloat(val);
@@ -653,16 +701,29 @@
                         }
                     }
                     td.textContent = (val !== null && val !== undefined) ? String(val) : '-';
+                    leftCount++;
                 }
 
                 tr.appendChild(th);
                 tr.appendChild(td);
-                tbody.appendChild(tr);
+                targetBody.appendChild(tr);
             });
+
+            // Se una colonna è vuota, nascondila per non mostrare il titolo "vuoto"
+            const leftCol = document.querySelector('.column-left');
+            const rightCol = document.querySelector('.column-right');
+            leftCol.style.display = leftCount > 0 ? '' : 'none';
+            rightCol.style.display = rightCount > 0 ? '' : 'none';
+
+            // Se solo una colonna è visibile, falla occupare tutta la larghezza
+            const layout = document.querySelector('.two-column-layout');
+            if (leftCount === 0 || rightCount === 0) {
+                layout.style.gridTemplateColumns = '1fr';
+            }
 
             document.getElementById('loading').style.display = 'none';
             document.getElementById('content').style.display = 'block';
-            console.log(LOG_PREFIX, 'renderDetails -> DONE, righe:', sortedKeys.length);
+            console.log(LOG_PREFIX, `renderDetails -> DONE (left=${leftCount}, right=${rightCount})`);
         }
 
         // ========== INIT ==========
