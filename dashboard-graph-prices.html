@@ -4,7 +4,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Market Trend 0.1</title>
+    <title>Market Trend 0.3</title>
     <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
     <link rel="icon" type="image/png" href="images/icon-finest.png">
@@ -496,7 +496,8 @@
             border: 2px solid red;
             border-radius: 6px;
             padding: 10px;
-            pointer-events: none;
+            pointer-events: auto;
+            /* Permette di cliccare i link all'interno */
             display: none;
             z-index: 1000;
             box-shadow: 0 4px 15px rgba(255, 0, 0, 0.2);
@@ -2346,9 +2347,40 @@
             });
 
             const newsTooltipElement = document.getElementById('news-tooltip');
+            let tooltipHideTimeout = null;
+
+            function showNewsTooltip(html, x, y, rect) {
+                if (tooltipHideTimeout) clearTimeout(tooltipHideTimeout);
+                newsTooltipElement.innerHTML = html;
+                newsTooltipElement.style.display = 'block';
+
+                const tooltipWidth = newsTooltipElement.offsetWidth;
+                let leftPos = x + 15;
+                if (leftPos + tooltipWidth > rect.width) {
+                    leftPos = x - tooltipWidth - 15;
+                }
+                newsTooltipElement.style.left = leftPos + 'px';
+                newsTooltipElement.style.top = (y + 10) + 'px';
+            }
+
+            function hideNewsTooltip(delay = 2000) {
+                if (tooltipHideTimeout) clearTimeout(tooltipHideTimeout);
+                tooltipHideTimeout = setTimeout(() => {
+                    newsTooltipElement.style.display = 'none';
+                }, delay);
+            }
+
+            // Eventi per mantenere il tooltip aperto se il mouse ci passa sopra
+            newsTooltipElement.onmouseenter = () => {
+                if (tooltipHideTimeout) clearTimeout(tooltipHideTimeout);
+            };
+            newsTooltipElement.onmouseleave = () => {
+                hideNewsTooltip();
+            };
 
             canvas.onmousemove = (e) => {
                 if (!document.getElementById('layer-event')?.checked) {
+                    if (tooltipHideTimeout) clearTimeout(tooltipHideTimeout);
                     newsTooltipElement.style.display = 'none';
                     return;
                 }
@@ -2427,16 +2459,7 @@
                         });
                     }
 
-                    newsTooltipElement.innerHTML = html;
-                    newsTooltipElement.style.display = 'block';
-
-                    const tooltipWidth = newsTooltipElement.offsetWidth;
-                    let leftPos = hoveredSymbol.x + 15;
-                    if (leftPos + tooltipWidth > rect.width) {
-                        leftPos = hoveredSymbol.x - tooltipWidth - 15;
-                    }
-                    newsTooltipElement.style.left = leftPos + 'px';
-                    newsTooltipElement.style.top = (hoveredSymbol.y + 10) + 'px';
+                    showNewsTooltip(html, hoveredSymbol.x, hoveredSymbol.y, rect);
                     canvas.style.cursor = 'help';
                 } else if (hoveredSymbol) {
                     const event = eventDataRaw[hoveredSymbol.label];
@@ -2450,26 +2473,17 @@
                         if (event.date_trade) html += `<div><span class="news-label">Trade:</span> ${event.date_trade}</div>`;
                         if (event.dividend) html += `<div><span class="news-label">Dividend:</span> ${event.dividend}</div>`;
 
-                        newsTooltipElement.innerHTML = html;
-                        newsTooltipElement.style.display = 'block';
-
-                        const tooltipWidth = newsTooltipElement.offsetWidth;
-                        let leftPos = hoveredSymbol.x + 15;
-                        if (leftPos + tooltipWidth > rect.width) {
-                            leftPos = hoveredSymbol.x - tooltipWidth - 15;
-                        }
-                        newsTooltipElement.style.left = leftPos + 'px';
-                        newsTooltipElement.style.top = (hoveredSymbol.y + 10) + 'px';
+                        showNewsTooltip(html, hoveredSymbol.x, hoveredSymbol.y, rect);
                         canvas.style.cursor = 'help';
                     }
                 } else {
-                    newsTooltipElement.style.display = 'none';
+                    hideNewsTooltip();
                     canvas.style.cursor = 'default';
                 }
             };
 
             canvas.onmouseleave = () => {
-                newsTooltipElement.style.display = 'none';
+                hideNewsTooltip();
             };
         }
 
