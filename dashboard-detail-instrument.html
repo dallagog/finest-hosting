@@ -4,7 +4,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Instrument 0.1</title>
+    <title>Instrument 0.2</title>
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
     <link rel="icon" type="image/png" href="images/icon-finest.png">
     <style>
@@ -159,6 +159,32 @@
             color: #333;
         }
 
+        /* Stile per i link esterni (provider_prices, provider_fundamentals, ecc.) */
+        td a.external-link {
+            color: #0066cc;
+            text-decoration: none;
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            padding: 3px 8px;
+            border-radius: 4px;
+            transition: background 0.2s, color 0.2s;
+            word-break: break-all;
+            line-height: 1.4;
+        }
+
+        td a.external-link:hover {
+            background: #e8f0fe;
+            color: #004499;
+            text-decoration: underline;
+        }
+
+        td a.external-link i.fa-external-link-alt {
+            font-size: 11px;
+            opacity: 0.7;
+            flex-shrink: 0;
+        }
+
         .instrument-header {
             text-align: center;
             margin-bottom: 20px;
@@ -249,6 +275,83 @@
             if (!currentInstrumentId) return;
             const url = `dashboard-graph-prices.html?username=${credentials.username}&token=${credentials.token}&language=${credentials.language}&currency=${credentials.currency}&id_instrument=${currentInstrumentId}&instrument_name=${encodeURIComponent(currentInstrumentName)}&instrument_currency=${currentInstrumentCurrency}`;
             window.open(url, '_blank', 'width=1200,height=800');
+        }
+
+        // ========== URL HELPERS ==========
+        /**
+         * Riconosce un valore come lista di URL.
+         * Supporta due formati:
+         *   1) stringa JSON di array, es.: '["https://a.it","https://b.it"]'
+         *   2) singolo URL, es.: 'https://a.it'
+         * Ritorna un array di URL oppure null se il valore non è "linkabile".
+         */
+        function tryParseUrlList(val) {
+            if (typeof val !== 'string') return null;
+            const trimmed = val.trim();
+            if (!trimmed) return null;
+
+            // Formato 1: array JSON serializzato come stringa
+            if (trimmed.startsWith('[') && trimmed.endsWith(']')) {
+                try {
+                    const parsed = JSON.parse(trimmed);
+                    if (Array.isArray(parsed)) {
+                        const urls = parsed
+                            .filter(u => typeof u === 'string' && /^https?:\/\//i.test(u.trim()))
+                            .map(u => u.trim());
+                        return urls.length > 0 ? urls : null;
+                    }
+                } catch (e) {
+                    // Non è JSON valido: si prova il fallback single-URL sotto
+                    console.warn(LOG_PREFIX, 'tryParseUrlList -> parse fallito, fallback:', e && e.message);
+                }
+            }
+
+            // Formato 2: singolo URL
+            if (/^https?:\/\/\S+$/i.test(trimmed)) {
+                return [trimmed];
+            }
+
+            return null;
+        }
+
+        /**
+         * Etichetta compatta per un URL: usa l'hostname senza "www.".
+         * Se il parsing fallisce, mostra l'URL originale.
+         */
+        function urlLabel(u) {
+            try {
+                const url = new URL(u);
+                return url.hostname.replace(/^www\./i, '');
+            } catch (e) {
+                return u;
+            }
+        }
+
+        /**
+         * Costruisce un <a> cliccabile che apre l'URL nel browser di default
+         * (target=_blank). Ritorna null se l'input non è un URL valido.
+         */
+        function buildExternalLink(url) {
+            const href = String(url || '').trim();
+            if (!/^https?:\/\//i.test(href)) return null;
+
+            const a = document.createElement('a');
+            a.href = href;
+            a.title = href;                          // tooltip con URL completo
+            a.target = '_blank';                     // apre nel browser di default
+            a.rel = 'noopener noreferrer';           // sicurezza
+            a.className = 'external-link';
+
+            const icon = document.createElement('i');
+            icon.className = 'fa fa-external-link-alt';
+            icon.setAttribute('aria-hidden', 'true');
+
+            const label = document.createElement('span');
+            label.textContent = urlLabel(href);
+
+            a.appendChild(icon);
+            a.appendChild(label);
+            return a;
         }
 
         async function loadLanguageManifest() {
@@ -355,7 +458,6 @@
             const API_URL_MARKET = 'https://market-tunnel.fe-web.eu';
             const endpoint = `${API_URL_MARKET}/getinstrument`;
 
-            // Il payload deve combaciare ESATTAMENTE con il modello InstrumentRequest del backend
             const payload = {
                 username: credentials.username,
                 token: credentials.token,
@@ -367,7 +469,6 @@
             console.log(LOG_PREFIX, 'loadData -> payload:', JSON.stringify(payload, null, 2));
             console.log(LOG_PREFIX, 'loadData -> page origin:', window.location.origin);
 
-            // --- STEP 1: fetch (rete / CORS) ---
             let response;
             const t0 = performance.now();
             try {
@@ -400,7 +501,6 @@
             console.log(LOG_PREFIX, 'loadData -> response.url:', response.url);
             console.log(LOG_PREFIX, 'loadData -> response.redirected:', response.redirected);
 
-            // --- STEP 2: body come testo ---
             let rawText = '';
             try {
                 rawText = await response.text();
@@ -420,7 +520,6 @@
                 return;
             }
 
-            // --- STEP 3: parse JSON ---
             let data;
             try {
                 data = JSON.parse(rawText);
@@ -522,23 +621,39 @@
                 const td = document.createElement('td');
                 let val = instrument[key];
 
-                if (val !== null && val !== undefined) {
-                    if (typeof val === 'number' || (!isNaN(parseFloat(val)) && (key.includes('price') || key.includes('value') || key.includes('return') || key.includes('divisor')))) {
-                        const numVal = typeof val === 'number' ? val : parseFloat(val);
-                        if (!isNaN(numVal)) {
-                            if (key.includes('return')) {
-                                val = numVal.toFixed(2) + '%';
-                            } else {
-                                val = numVal.toLocaleString(undefined, {
-                                    minimumFractionDigits: 2,
-                                    maximumFractionDigits: 4
-                                });
+                // ---- 1) Prova a interpretare il valore come lista di URL ----
+                const urls = tryParseUrlList(val);
+                if (urls) {
+                    console.log(LOG_PREFIX, `renderDetails -> campo "${key}" contiene ${urls.length} URL`, urls);
+                    urls.forEach((u, idx) => {
+                        if (idx > 0) td.appendChild(document.createElement('br'));
+                        const a = buildExternalLink(u);
+                        if (a) {
+                            td.appendChild(a);
+                        } else {
+                            // Fallback: testo semplice se l'URL non è valido
+                            td.appendChild(document.createTextNode(u));
+                        }
+                    });
+                } else {
+                    // ---- 2) Formattazione numerica originale (non-URL) ----
+                    if (val !== null && val !== undefined) {
+                        if (typeof val === 'number' || (!isNaN(parseFloat(val)) && (key.includes('price') || key.includes('value') || key.includes('return') || key.includes('divisor')))) {
+                            const numVal = typeof val === 'number' ? val : parseFloat(val);
+                            if (!isNaN(numVal)) {
+                                if (key.includes('return')) {
+                                    val = numVal.toFixed(2) + '%';
+                                } else {
+                                    val = numVal.toLocaleString(undefined, {
+                                        minimumFractionDigits: 2,
+                                        maximumFractionDigits: 4
+                                    });
+                                }
                             }
                         }
                     }
+                    td.textContent = (val !== null && val !== undefined) ? String(val) : '-';
                 }
-
-                td.textContent = (val !== null && val !== undefined) ? String(val) : '-';
 
                 tr.appendChild(th);
                 tr.appendChild(td);
