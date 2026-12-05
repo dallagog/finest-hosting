@@ -4,7 +4,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Instrument 0.1</title>
+    <title>Instrument 0.2</title>
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
     <link rel="icon" type="image/png" href="images/icon-finest.png">
     <style>
@@ -217,6 +217,7 @@
 
     <script>
         // ========== GLOBALS ==========
+        const LOG_PREFIX = '[GETINSTRUMENT]';
         let credentials = { username: '', token: '', language: '' };
         let availableLanguages = [];
         let translations = {};
@@ -234,6 +235,11 @@
                 currency: params.get('currency') || localStorage.getItem('currency') || 'EUR'
             };
             currentInstrumentId = params.get('id_instrument');
+            console.log(LOG_PREFIX, 'getURLParams -> id_instrument:', currentInstrumentId);
+            console.log(LOG_PREFIX, 'getURLParams -> username:', credentials.username);
+            console.log(LOG_PREFIX, 'getURLParams -> language:', credentials.language);
+            console.log(LOG_PREFIX, 'getURLParams -> token present:', !!credentials.token);
+            console.log(LOG_PREFIX, 'getURLParams -> page origin:', window.location.origin);
             return {
                 id_instrument: currentInstrumentId
             };
@@ -241,7 +247,6 @@
 
         function openPricesGraph() {
             if (!currentInstrumentId) return;
-            // Passiamo la valuta specifica del titolo estratta dall'anagrafica E la valuta target dell'utente
             const url = `dashboard-graph-prices.html?username=${credentials.username}&token=${credentials.token}&language=${credentials.language}&currency=${credentials.currency}&id_instrument=${currentInstrumentId}&instrument_name=${encodeURIComponent(currentInstrumentName)}&instrument_currency=${currentInstrumentCurrency}`;
             window.open(url, '_blank', 'width=1200,height=800');
         }
@@ -252,7 +257,7 @@
                 if (!response.ok) return { languages: [] };
                 return await response.json();
             } catch (error) {
-                console.error("Error loading manifest:", error);
+                console.error(LOG_PREFIX, "Error loading manifest:", error);
                 return { languages: [] };
             }
         }
@@ -271,7 +276,7 @@
                 }
                 return null;
             } catch (error) {
-                console.error(`Error loading ${langCode}.json:`, error);
+                console.error(LOG_PREFIX, `Error loading ${langCode}.json:`, error);
                 return null;
             }
         }
@@ -291,7 +296,7 @@
                 if (!response.ok) return {};
                 translations = await response.json();
             } catch (error) {
-                console.error(`Error loading ${langCode}.json:`, error);
+                console.error(LOG_PREFIX, `Error loading ${langCode}.json:`, error);
                 translations = {};
             }
         }
@@ -324,6 +329,7 @@
         }
 
         function showError(msg) {
+            console.error(LOG_PREFIX, 'showError:', msg);
             const errDiv = document.getElementById('error');
             errDiv.textContent = msg;
             errDiv.style.display = 'block';
@@ -332,12 +338,22 @@
 
         // ========== MAIN DATA LOAD ==========
         async function loadData(idInstrument) {
+            console.groupCollapsed(LOG_PREFIX, 'loadData START -> id:', idInstrument);
+            console.log(LOG_PREFIX, 'loadData -> credentials:', {
+                username: credentials.username,
+                token: credentials.token ? `(${credentials.token.length} chars)` : '(empty)',
+                language: credentials.language
+            });
+
             if (!idInstrument) {
+                console.warn(LOG_PREFIX, 'loadData -> idInstrument MANCANTE');
                 showError(getTranslation('int.error.missing.params') || "No instrument ID provided.");
+                console.groupEnd();
                 return;
             }
 
             const API_URL_MARKET = 'https://market-tunnel.fe-web.eu';
+            const endpoint = `${API_URL_MARKET}/getinstrument`;
 
             const payload = {
                 username: credentials.username,
@@ -346,51 +362,119 @@
                 id_instrument: idInstrument
             };
 
+            console.log(LOG_PREFIX, 'loadData -> endpoint:', endpoint);
+            console.log(LOG_PREFIX, 'loadData -> payload:', JSON.stringify(payload, null, 2));
+            console.log(LOG_PREFIX, 'loadData -> page origin:', window.location.origin);
+
+            // --- STEP 1: fetch (rete / CORS) ---
+            let response;
+            const t0 = performance.now();
             try {
-                const response = await fetch(`${API_URL_MARKET}/getinstrument`, {
+                console.log(LOG_PREFIX, 'loadData -> invoking fetch...');
+                response = await fetch(endpoint, {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json' },
                     body: JSON.stringify(payload)
                 });
-
-                if (!response.ok) {
-                    throw new Error(`Failed to load data (HTTP ${response.status})`);
-                }
-
-                const data = await response.json();
-
-                if (data.status !== 'ok') {
-                    throw new Error(data.msg || 'API Error');
-                }
-
-                // Il backend restituisce "data" come oggetto strumento (o lista vuota se non trovato)
-                const instrument = data.data;
-
-                if (instrument && typeof instrument === 'object' && !Array.isArray(instrument) && Object.keys(instrument).length > 0) {
-                    renderDetails(instrument);
-                } else {
-                    showError(getTranslation('int.error.instrument.notfound') || `Instrument ${idInstrument} not found.`);
-                }
-
-            } catch (err) {
-                console.error(err);
-                showError(getTranslation('int.error.loading.data') || "Error loading data: " + err.message);
+            } catch (fetchErr) {
+                const elapsed = Math.round(performance.now() - t0);
+                console.error(LOG_PREFIX, `loadData -> FETCH FAILED dopo ${elapsed}ms`);
+                console.error(LOG_PREFIX, 'loadData -> fetchErr.name:', fetchErr && fetchErr.name);
+                console.error(LOG_PREFIX, 'loadData -> fetchErr.message:', fetchErr && fetchErr.message);
+                console.error(LOG_PREFIX, 'loadData -> fetchErr.stack:', fetchErr && fetchErr.stack);
+                console.error(LOG_PREFIX, 'loadData -> Possibili cause:');
+                console.error(LOG_PREFIX, '  1) CORS: il server non risponde con Access-Control-Allow-Origin per', window.location.origin);
+                console.error(LOG_PREFIX, '  2) Host/porta non raggiungibile o DNS errato:', API_URL_MARKET);
+                console.error(LOG_PREFIX, '  3) Mixed content / certificato TLS non valido');
+                console.error(LOG_PREFIX, '  4) Estensione browser / adblock che blocca la richiesta');
+                showError(`Errore di rete/CORS verso ${endpoint}: ${fetchErr && fetchErr.message}`);
+                console.groupEnd();
+                return;
             }
+
+            const elapsed = Math.round(performance.now() - t0);
+            console.log(LOG_PREFIX, `loadData -> fetch OK in ${elapsed}ms`);
+            console.log(LOG_PREFIX, 'loadData -> response.status:', response.status, response.statusText);
+            console.log(LOG_PREFIX, 'loadData -> response.type:', response.type);
+            console.log(LOG_PREFIX, 'loadData -> response.url:', response.url);
+            console.log(LOG_PREFIX, 'loadData -> response.redirected:', response.redirected);
+            try {
+                console.log(LOG_PREFIX, 'loadData -> response.headers:', [...response.headers.entries()]);
+            } catch (hErr) {
+                console.warn(LOG_PREFIX, 'loadData -> impossibile leggere headers (CORS?):', hErr);
+            }
+
+            // --- STEP 2: body come testo (per vedere anche HTML di errore del gateway) ---
+            let rawText = '';
+            try {
+                rawText = await response.text();
+                console.log(LOG_PREFIX, `loadData -> body length: ${rawText.length}`);
+                console.log(LOG_PREFIX, 'loadData -> body (primi 2000 char):', rawText.slice(0, 2000));
+            } catch (readErr) {
+                console.error(LOG_PREFIX, 'loadData -> errore lettura body:', readErr);
+                showError('Impossibile leggere la risposta del server.');
+                console.groupEnd();
+                return;
+            }
+
+            if (!response.ok) {
+                console.error(LOG_PREFIX, `loadData -> HTTP non OK (${response.status})`);
+                showError(`HTTP ${response.status}: ${rawText.slice(0, 500)}`);
+                console.groupEnd();
+                return;
+            }
+
+            // --- STEP 3: parse JSON ---
+            let data;
+            try {
+                data = JSON.parse(rawText);
+            } catch (parseErr) {
+                console.error(LOG_PREFIX, 'loadData -> JSON parse error:', parseErr);
+                console.error(LOG_PREFIX, 'loadData -> raw body non parsabile:', rawText);
+                showError(`Risposta non JSON: ${parseErr.message}`);
+                console.groupEnd();
+                return;
+            }
+
+            console.log(LOG_PREFIX, 'loadData -> parsed response:', data);
+
+            if (data.status !== 'ok') {
+                console.error(LOG_PREFIX, 'loadData -> status KO dal backend:', data);
+                showError(data.msg || 'API Error');
+                console.groupEnd();
+                return;
+            }
+
+            // Il backend restituisce "data" come oggetto strumento (o lista vuota se non trovato)
+            const instrument = data.data;
+            console.log(LOG_PREFIX, 'loadData -> instrument:', instrument);
+            console.log(LOG_PREFIX, 'loadData -> instrument type:', Array.isArray(instrument) ? 'array' : typeof instrument);
+            if (instrument && typeof instrument === 'object' && !Array.isArray(instrument)) {
+                console.log(LOG_PREFIX, 'loadData -> instrument keys:', Object.keys(instrument));
+            }
+
+            if (instrument && typeof instrument === 'object' && !Array.isArray(instrument) && Object.keys(instrument).length > 0) {
+                renderDetails(instrument);
+            } else {
+                console.warn(LOG_PREFIX, 'loadData -> strumento NON trovato o vuoto');
+                showError(getTranslation('int.error.instrument.notfound') || `Instrument ${idInstrument} not found.`);
+            }
+
+            console.groupEnd();
         }
 
         function renderDetails(instrument) {
+            console.log(LOG_PREFIX, 'renderDetails -> START, keys:', Object.keys(instrument));
             const tbody = document.getElementById('detailsBody');
             tbody.innerHTML = '';
 
             currentInstrumentName = instrument.instrument_description || '';
-            // Recupero la divisa dal campo dello strumento (id_currency)
             currentInstrumentCurrency = instrument.id_currency || instrument.currency || 'EUR';
+            console.log(LOG_PREFIX, 'renderDetails -> name:', currentInstrumentName, 'currency:', currentInstrumentCurrency);
 
-            // Mostra ID e nome strumento
             document.getElementById('instrumentIdDisplay').textContent =
                 `${instrument.id_instrument || ''} - ${currentInstrumentName}`;
 
-            // Ordine personalizzato per le chiavi tipiche di instruments.json
             const priorityKeys = [
                 'instrument_description',
                 'id_instrument',
@@ -417,23 +501,21 @@
                 'provider_fundamentals'
             ];
 
-            // Ottieni tutte le chiavi e ordinale
             const allKeys = Object.keys(instrument);
             const sortedKeys = allKeys.sort((a, b) => {
                 const indexA = priorityKeys.indexOf(a);
                 const indexB = priorityKeys.indexOf(b);
-
                 if (indexA !== -1 && indexB !== -1) return indexA - indexB;
                 if (indexA !== -1) return -1;
                 if (indexB !== -1) return 1;
                 return a.localeCompare(b);
             });
+            console.log(LOG_PREFIX, 'renderDetails -> sortedKeys:', sortedKeys);
 
             sortedKeys.forEach(key => {
                 const tr = document.createElement('tr');
                 const th = document.createElement('th');
 
-                // Traduci la chiave se disponibile
                 let translatedKey = getTranslation(key);
                 if (translatedKey === key) {
                     translatedKey = key
@@ -445,7 +527,6 @@
                 const td = document.createElement('td');
                 let val = instrument[key];
 
-                // Formatta valori numerici se necessario
                 if (val !== null && val !== undefined) {
                     if (typeof val === 'number' || (!isNaN(parseFloat(val)) && (key.includes('price') || key.includes('value') || key.includes('return') || key.includes('divisor')))) {
                         const numVal = typeof val === 'number' ? val : parseFloat(val);
@@ -471,18 +552,24 @@
 
             document.getElementById('loading').style.display = 'none';
             document.getElementById('content').style.display = 'block';
+            console.log(LOG_PREFIX, 'renderDetails -> DONE, righe:', sortedKeys.length);
         }
 
         // ========== INIT ==========
         (async function init() {
+            console.log(LOG_PREFIX, 'init -> START');
             const params = getURLParams();
             try {
+                console.log(LOG_PREFIX, 'init -> loadTranslations...');
                 await loadTranslations(credentials.language);
+                console.log(LOG_PREFIX, 'init -> updateUserInfo...');
                 await updateUserInfo();
+                console.log(LOG_PREFIX, 'init -> loadData...');
                 await loadData(params.id_instrument);
+                console.log(LOG_PREFIX, 'init -> DONE');
             } catch (e) {
-                console.error("Init failed", e);
-                showError("Initialization failed.");
+                console.error(LOG_PREFIX, 'init -> ECCEZIONE:', e && e.stack ? e.stack : e);
+                showError("Initialization failed: " + (e && e.message ? e.message : e));
             }
         })();
 
