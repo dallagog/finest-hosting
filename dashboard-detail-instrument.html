@@ -4,7 +4,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Financial Estimates - Instrument Detail</title>
+    <title>Instrument 0.1</title>
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
     <link rel="icon" type="image/png" href="images/icon-finest.png">
     <style>
@@ -337,18 +337,17 @@
                 return;
             }
 
-            const API_URL = 'https://feweb-tunnel.fe-web.eu';
+            const API_URL_MARKET = 'https://market-tunnel.fe-web.eu';
 
             const payload = {
                 username: credentials.username,
                 token: credentials.token,
                 language: credentials.language,
-                filter: "",
-                code: ""
+                id_instrument: idInstrument
             };
 
             try {
-                const response = await fetch(`${API_URL}/getportfolio`, {
+                const response = await fetch(`${API_URL_MARKET}/getinstrument`, {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json' },
                     body: JSON.stringify(payload)
@@ -359,25 +358,15 @@
                 }
 
                 const data = await response.json();
+
                 if (data.status !== 'ok') {
                     throw new Error(data.msg || 'API Error');
                 }
 
-                let cList = data.classification;
-                if (typeof cList === 'string') {
-                    try {
-                        cList = JSON.parse(cList.replace(/'/g, '"'));
-                    } catch {
-                        cList = [];
-                    }
-                }
+                // Il backend restituisce "data" come oggetto strumento (o lista vuota se non trovato)
+                const instrument = data.data;
 
-                let instrument = null;
-                if (Array.isArray(cList)) {
-                    instrument = cList.find(item => item.id_instrument === idInstrument);
-                }
-
-                if (instrument) {
+                if (instrument && typeof instrument === 'object' && !Array.isArray(instrument) && Object.keys(instrument).length > 0) {
                     renderDetails(instrument);
                 } else {
                     showError(getTranslation('int.error.instrument.notfound') || `Instrument ${idInstrument} not found.`);
@@ -394,34 +383,38 @@
             tbody.innerHTML = '';
 
             currentInstrumentName = instrument.instrument_description || '';
-            // Recupero la divisa dal campo dello strumento
-            currentInstrumentCurrency = instrument.currency || 'EUR';
+            // Recupero la divisa dal campo dello strumento (id_currency)
+            currentInstrumentCurrency = instrument.id_currency || instrument.currency || 'EUR';
 
-            // Mostra solo ID e nome strumento (senza divisa)
-            document.getElementById('instrumentIdDisplay').textContent = `${instrument.id_instrument} - ${currentInstrumentName}`;
+            // Mostra ID e nome strumento
+            document.getElementById('instrumentIdDisplay').textContent =
+                `${instrument.id_instrument || ''} - ${currentInstrumentName}`;
 
-            // Ordine personalizzato per le chiavi (quelle più importanti in cima)
+            // Ordine personalizzato per le chiavi tipiche di instruments.json
             const priorityKeys = [
                 'instrument_description',
-                'currency',
-                'id_portfolio',
-                'portfolio_description',
-                'id_asset',
-                'asset_description',
-                'id_category',
-                'category_description',
-                'id_sector',
-                'sector_description',
-                'id_geo',
-                'geo_description',
-                'cod_isin',
-                'price_mkt',
-                'price_book_value',
-                'quantity',
-                'value_market',
-                'value_book',
-                'ytd_return',
-                'total_return'
+                'id_instrument',
+                'instrument_type',
+                'code_isin',
+                'code_market',
+                'id_market',
+                'id_currency',
+                'currency_country_market',
+                'country_market',
+                'continent_market_description',
+                'sector',
+                'industry',
+                'country_instrument_issuer',
+                'continent_issuer_description',
+                'id_continent_issuer',
+                'instrument_tax',
+                'price_divisor',
+                'unit_price',
+                'provider_news',
+                'provider_prices',
+                'provider_dividens',
+                'provider_info',
+                'provider_fundamentals'
             ];
 
             // Ottieni tutte le chiavi e ordinale
@@ -430,13 +423,9 @@
                 const indexA = priorityKeys.indexOf(a);
                 const indexB = priorityKeys.indexOf(b);
 
-                // Se entrambe sono in priorityKeys, mantieni l'ordine di priorityKeys
                 if (indexA !== -1 && indexB !== -1) return indexA - indexB;
-                // Se solo A è in priorityKeys, A viene prima
                 if (indexA !== -1) return -1;
-                // Se solo B è in priorityKeys, B viene prima
                 if (indexB !== -1) return 1;
-                // Altrimenti ordine alfabetico
                 return a.localeCompare(b);
             });
 
@@ -446,7 +435,6 @@
 
                 // Traduci la chiave se disponibile
                 let translatedKey = getTranslation(key);
-                // Se la traduzione è uguale alla chiave, formatta il testo
                 if (translatedKey === key) {
                     translatedKey = key
                         .replace(/_/g, ' ')
@@ -459,7 +447,7 @@
 
                 // Formatta valori numerici se necessario
                 if (val !== null && val !== undefined) {
-                    if (typeof val === 'number' || (!isNaN(parseFloat(val)) && (key.includes('price') || key.includes('value') || key.includes('return')))) {
+                    if (typeof val === 'number' || (!isNaN(parseFloat(val)) && (key.includes('price') || key.includes('value') || key.includes('return') || key.includes('divisor')))) {
                         const numVal = typeof val === 'number' ? val : parseFloat(val);
                         if (!isNaN(numVal)) {
                             if (key.includes('return')) {
