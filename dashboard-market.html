@@ -4,7 +4,7 @@
 <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Market 0.2</title>
+    <title>Market 1.0</title>
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
     <link rel="icon" type="image/png" href="images/icon-finest.png">
     <style>
@@ -2901,12 +2901,14 @@
             return String(item.advice_op || item.advice || '').toLowerCase();
         }
 
-        function isBuyAdvice(item) {
-            return adviceType(item).includes('buy');
+        function isSellAdvice(item) {
+            return adviceType(item).includes('sell');
         }
 
-        function isDownAdvice(item) {
-            return adviceType(item).includes('down');
+        // Solo advice di acquisto: 'buy' e mai 'sell'
+        function isBuyAdvice(item) {
+            const t = adviceType(item);
+            return t.includes('buy') && !t.includes('sell');
         }
 
         function normalizeInstrumentId(id) {
@@ -2915,10 +2917,10 @@
             return str.substring(str.lastIndexOf(':') + 1).trim().toUpperCase();
         }
 
-        // Evidenzia in rosso il tasto "Vendi" dei titoli in portafoglio con advice DOWN
+        // Evidenzia in rosso il tasto "Vendi" solo per i titoli in portafoglio con advice SELL
         function updateSellHighlights() {
-            const downSet = new Set(
-                (adviceData || []).filter(isDownAdvice).map(a => normalizeInstrumentId(a.id_instrument))
+            const sellSet = new Set(
+                (adviceData || []).filter(isSellAdvice).map(a => normalizeInstrumentId(a.id_instrument))
             );
             portfolioData.forEach(item => {
                 const ticker = item.id_instrument || item.Ticker || 'unknown';
@@ -2926,7 +2928,7 @@
                 if (!tr) return;
                 const sellBtn = tr.querySelector('.trade-btn.sell');
                 if (!sellBtn) return;
-                sellBtn.classList.toggle('sell-alert', downSet.has(normalizeInstrumentId(ticker)));
+                sellBtn.classList.toggle('sell-alert', sellSet.has(normalizeInstrumentId(ticker)));
             });
         }
 
