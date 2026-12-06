@@ -509,6 +509,13 @@
             border-radius: 10px;
         }
 
+        .wa-toolbar-left {
+            display: flex;
+            align-items: center;
+            gap: 20px;
+            flex-wrap: wrap;
+        }
+
         .wa-legend {
             display: flex;
             gap: 16px;
@@ -522,6 +529,29 @@
             display: inline-flex;
             align-items: center;
             gap: 6px;
+        }
+
+        .wa-filters {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            font-size: 11px;
+            color: #333;
+            padding-left: 20px;
+            border-left: 1px solid #ddd;
+        }
+
+        .wa-filters label {
+            display: flex;
+            align-items: center;
+            gap: 4px;
+            cursor: pointer;
+            user-select: none;
+        }
+
+        .wa-filters input[type="checkbox"] {
+            cursor: pointer;
+            margin: 0;
         }
 
         .wa-actions {
@@ -594,7 +624,8 @@
 
         .wa-track {
             position: relative;
-            min-height: 34px;
+            min-height: 54px;
+            /* Alzato per permettere lo stacking verticale */
         }
 
         .wa-axis .wa-track {
@@ -680,11 +711,13 @@
             box-shadow: 0 1px 3px rgba(0, 0, 0, .18);
             transition: transform .12s, box-shadow .12s;
             z-index: 2;
+            /* Transizione per il posizionamento verticale */
+            transition: top 0.2s ease-in-out, transform 0.12s, box-shadow 0.12s;
         }
 
         .wa-pill:hover {
             transform: translateY(-1px) scale(1.08);
-            z-index: 6;
+            z-index: 10;
             box-shadow: 0 6px 14px rgba(0, 0, 0, .28);
         }
 
@@ -951,7 +984,8 @@
         body.exporting-pdf .expand-toggle,
         body.exporting-pdf .reports-controls,
         body.exporting-pdf .reports-section button,
-        body.exporting-pdf .collapsible-header .toggle-btn {
+        body.exporting-pdf .collapsible-header .toggle-btn,
+        body.exporting-pdf .wa-filters {
             display: none !important;
         }
 
@@ -1231,13 +1265,32 @@
                 </div>
                 <div class="collapsible-content active" id="wallet-assist-content">
                     <div class="wa-toolbar">
-                        <div class="wa-legend">
-                            <span><i class="wa-key trade buy">▲</i> <span id="waLegBuy">Acquisto</span></span>
-                            <span><i class="wa-key trade sell">▼</i> <span id="waLegSell">Vendita</span></span>
-                            <span><i class="wa-key trade other">●</i> <span id="waLegOther">Altra
-                                    operazione</span></span>
-                            <span><i class="wa-key advice buy">◇</i> Advice buy</span>
-                            <span><i class="wa-key advice sell">◇</i> Advice sell</span>
+                        <div class="wa-toolbar-left">
+                            <div class="wa-legend">
+                                <span><i class="wa-key trade buy">▲</i> <span id="waLegBuy">Acquisto</span></span>
+                                <span><i class="wa-key trade sell">▼</i> <span id="waLegSell">Vendita</span></span>
+                                <span><i class="wa-key trade other">●</i> <span id="waLegOther">Altra
+                                        operazione</span></span>
+                                <span><i class="wa-key advice buy">◇</i> Advice buy</span>
+                                <span><i class="wa-key advice sell">◇</i> Advice sell</span>
+                            </div>
+                            <div class="wa-filters">
+                                <label title="Mostra/Nascondi Operazioni">
+                                    <input type="checkbox" id="wa-filter-trades" checked
+                                        onchange="renderWalletAssist()">
+                                    Operazioni
+                                </label>
+                                <label title="Mostra/Nascondi Advice Buy">
+                                    <input type="checkbox" id="wa-filter-advice-buy" checked
+                                        onchange="renderWalletAssist()">
+                                    Advice Buy
+                                </label>
+                                <label title="Mostra/Nascondi Advice Sell">
+                                    <input type="checkbox" id="wa-filter-advice-sell" checked
+                                        onchange="renderWalletAssist()">
+                                    Advice Sell
+                                </label>
+                            </div>
                         </div>
                         <div class="wa-actions">
                             <span id="wa-status"></span>
@@ -3254,7 +3307,6 @@
             return [];
         }
 
-        // Helper per estrarre il valore prima dei due punti
         function waParseColon(val) {
             if (val === undefined || val === null) return undefined;
             const s = String(val).trim();
@@ -3263,7 +3315,6 @@
             return s;
         }
 
-        // Helper per estrarre la valuta dopo i due punti
         function waGetCurrencyFromColon(val) {
             if (val === undefined || val === null) return '';
             const s = String(val).trim();
@@ -3273,7 +3324,6 @@
         }
 
         function waClassifyTrade(t) {
-            // Priorità all'event_sign se presente
             if (t.event && t.event.event_sign) {
                 if (t.event.event_sign === 'C') return 'buy';
                 if (t.event.event_sign === 'D') return 'sell';
@@ -3520,12 +3570,16 @@
                 return d || today;
             })();
 
+            const showTrades = document.getElementById('wa-filter-trades')?.checked ?? true;
+            const showAdviceBuy = document.getElementById('wa-filter-advice-buy')?.checked ?? true;
+            const showAdviceSell = document.getElementById('wa-filter-advice-sell')?.checked ?? true;
+
             walletSelection.forEach(sel => {
                 const cached = walletTradeCache.get(sel.key);
                 if (!cached || cached.error) return;
                 (cached.rows || []).forEach(raw => {
-                    // Estrai solo le operazioni dove isquantity è true
                     if (!raw.event || raw.event.event_isquantity !== true) return;
+                    if (!showTrades) return;
 
                     const d = waParseDate(raw.date_trade || raw.date_evaluation || raw.date_settlement);
                     if (!d) return;
@@ -3548,6 +3602,10 @@
                     if (!instrSet.has(norm)) return;
                     const side = waAdviceSide(raw);
                     if (!side) return;
+
+                    if (side === 'buy' && !showAdviceBuy) return;
+                    if (side === 'sell' && !showAdviceSell) return;
+
                     const d = waParseDate(waPick(raw, WA_DATE_KEYS));
                     if (!d) return;
                     if (from && d < from) return;
@@ -3587,17 +3645,6 @@
             if (minD > maxD) { const t = minD; minD = maxD; maxD = t; }
             const spanMs = Math.max(1, maxD.getTime() - minD.getTime());
 
-            const bands = new Map();
-            walletSelection.forEach(s => {
-                const k = s.key;
-                if (!bands.has(k)) bands.set(k, { sel: s, events: [] });
-            });
-            events.forEach(ev => {
-                const k = ev.key || (ev.acc + '|' + ev.instr);
-                if (!bands.has(k)) bands.set(k, { sel: { account: ev.acc, instrument: ev.instr, description: '' }, events: [] });
-                bands.get(k).events.push(ev);
-            });
-
             const ticks = [];
             const nTicks = 8;
             for (let i = 0; i <= nTicks; i++) {
@@ -3626,43 +3673,40 @@
             }
             html += `</div></div>`;
 
-            if (bands.size === 0) {
+            if (events.length === 0) {
                 html += `<div class="wa-empty">${waTr('int.walletassist.empty', 'Nessuna operazione nel periodo selezionato')}</div>`;
             } else {
-                Array.from(bands.entries()).forEach(([k, band]) => {
-                    const sel = band.sel;
-                    const label = `${sel.account || ''}`;
-                    const sub = `${sel.instrument || ''}`;
-                    html += `<div class="wa-row">`;
-                    html += `<div class="wa-label">${waEsc(label)}<small>${waEsc(sub)}</small></div>`;
-                    html += `<div class="wa-track">`;
-                    ticks.forEach(t => {
-                        html += `<div class="wa-grid" style="left:${pct(t)}%"></div>`;
-                    });
-                    if (!band.events.length) {
-                        html += `<div class="wa-band-empty">—</div>`;
-                    } else {
-                        const byDate = new Map();
-                        band.events.forEach(ev => {
-                            const dayKey = waFmtDate(ev.date);
-                            if (!byDate.has(dayKey)) byDate.set(dayKey, []);
-                            byDate.get(dayKey).push(ev);
-                        });
-                        Array.from(byDate.entries()).forEach(([dayKey, evs]) => {
-                            const d = evs[0].date;
-                            const p = pct(d);
-                            evs.forEach((ev, idx) => {
-                                const top = 6 + (idx % 3) * 8;
-                                const cls = `wa-pill ${ev.kind === 'trade' ? 'trade ' + ev.side : 'advice ' + ev.side}`;
-                                const sym = ev.kind === 'trade'
-                                    ? (ev.side === 'buy' ? '▲' : ev.side === 'sell' ? '▼' : '●')
-                                    : '◇';
-                                html += `<i class="${cls}" style="left:${p}%; top:${top}px;" data-idx="${events.indexOf(ev)}">${sym}</i>`;
-                            });
-                        });
-                    }
-                    html += `</div></div>`;
+                html += `<div class="wa-row">`;
+                html += `<div class="wa-label">${waTr('int.operations', 'Eventi')}<small>${events.length} ${waTr('int.total', 'totali')}</small></div>`;
+                html += `<div class="wa-track">`;
+                ticks.forEach(t => {
+                    html += `<div class="wa-grid" style="left:${pct(t)}%"></div>`;
                 });
+
+                // Gestione sovrapposizioni (stacking verticale)
+                let lastPct = -10;
+                let stackLevel = 0;
+
+                events.forEach((ev, index) => {
+                    const p = pct(ev.date);
+
+                    if (p - lastPct < 2.0) { // Se sono troppo vicini (es. meno del 2% di distanza)
+                        stackLevel = (stackLevel + 1) % 4; // Cicla su 4 livelli
+                    } else {
+                        stackLevel = 0;
+                    }
+                    lastPct = p;
+
+                    const top = 6 + stackLevel * 12;
+                    const cls = `wa-pill ${ev.kind === 'trade' ? 'trade ' + ev.side : 'advice ' + ev.side}`;
+                    const sym = ev.kind === 'trade'
+                        ? (ev.side === 'buy' ? '▲' : ev.side === 'sell' ? '▼' : '●')
+                        : '◇';
+
+                    html += `<i class="${cls}" style="left:${p}%; top:${top}px;" data-idx="${index}">${sym}</i>`;
+                });
+
+                html += `</div></div>`;
             }
             html += `</div>`;
             body.innerHTML = html;
