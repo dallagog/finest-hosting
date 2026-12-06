@@ -4,7 +4,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Market Trend 0.5</title>
+    <title>Market Trend 0.1</title>
     <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
     <link rel="icon" type="image/png" href="images/icon-finest.png">
@@ -847,6 +847,11 @@
                             <label for="layer-event">Event</label>
                         </div>
                         <div class="option-item">
+                            <input type="checkbox" id="layer-trade-advice" value="trade-advice" checked
+                                onchange="onLayerChange()">
+                            <label for="layer-trade-advice">Trade Advice</label>
+                        </div>
+                        <div class="option-item">
                             <input type="checkbox" id="layer-price-currency" value="price-currency" checked
                                 onchange="onLayerChange()">
                             <label for="layer-price-currency" id="label-layer-price-currency">Prezzo valuta</label>
@@ -932,6 +937,7 @@
         let eventDataRaw = {};
         let eventInstrumentRaw = {};
         let volumeDataRaw = {};
+        let tradeAdviceRaw = {};
         let newsSymbols = [];
         let filterData = {};
         let chartInstance = null;
@@ -1441,6 +1447,113 @@
             }
         };
 
+        // Estrae i consigli validi (buy / sell) per una data dalla sezione "trade_advice"
+        function getAdviceTypes(dateKey) {
+            const raw = tradeAdviceRaw ? tradeAdviceRaw[dateKey] : null;
+            if (!raw) return [];
+            const list = Array.isArray(raw) ? raw : [raw];
+            const out = [];
+            list.forEach(it => {
+                const val = (it && typeof it === 'object') ? it.advice : it;
+                const a = String(val || '').trim().toLowerCase();
+                if ((a === 'buy' || a === 'sell') && !out.includes(a)) out.push(a);
+            });
+            return out;
+        }
+
+        // Freccia "a blocco" (testa triangolare + gambo) con angoli arrotondati.
+        // dir = 'up'   -> punta verso l'alto (buy, verde)
+        // dir = 'down' -> punta verso il basso (sell, rossa)
+        // yTop = bordo superiore del rettangolo che contiene la freccia, h = altezza totale.
+        function drawBlockArrow(ctx, x, yTop, h, dir) {
+            const isUp = dir === 'up';
+            const hw = h * 0.36;          // semi-larghezza della testa
+            const sw = hw * 0.5;          // semi-larghezza del gambo
+            const headH = h * 0.5;        // altezza della testa
+            const r = 1.5;                // raggio di arrotondamento (spessore del bordo / 2 e' r)
+            const Y = (t) => isUp ? yTop + r + t : yTop + h - r - t;   // t = distanza dalla punta
+            const L = h - 2 * r;
+
+            const top = isUp ? '#2fae52' : '#f05a5a';
+            const bottom = isUp ? '#0b5a1f' : '#b01818';
+            const grad = ctx.createLinearGradient(0, yTop, 0, yTop + h);
+            grad.addColorStop(0, isUp ? top : bottom);
+            grad.addColorStop(1, isUp ? bottom : top);
+            const stroke = isUp ? '#0b5a1f' : '#b01818';
+
+            ctx.save();
+            ctx.shadowColor = 'rgba(0, 0, 0, 0.3)';
+            ctx.shadowBlur = 4;
+            ctx.shadowOffsetX = 1;
+            ctx.shadowOffsetY = 2;
+            ctx.beginPath();
+            ctx.moveTo(x, Y(0));
+            ctx.lineTo(x + hw - r, Y(headH));
+            ctx.lineTo(x + sw, Y(headH));
+            ctx.lineTo(x + sw, Y(L));
+            ctx.lineTo(x - sw, Y(L));
+            ctx.lineTo(x - sw, Y(headH));
+            ctx.lineTo(x - hw + r, Y(headH));
+            ctx.closePath();
+            ctx.fillStyle = grad;
+            ctx.fill();
+            ctx.shadowColor = 'transparent';
+            ctx.lineJoin = 'round';
+            ctx.lineWidth = r * 2;
+            ctx.strokeStyle = grad;
+            ctx.stroke();
+            ctx.restore();
+        }
+
+        // Frecce dei trade advice: buy = verde verso l'alto, sell = rossa verso il basso.
+        // Sono disegnate nello spazio tra il punto del prezzo e il bordo superiore del grafico.
+        const tradeAdvicePlugin = {
+            id: 'tradeAdvice',
+            afterDatasetsDraw(chart) {
+                if (!document.getElementById('layer-trade-advice')?.checked) return;
+                if (!tradeAdviceRaw || Object.keys(tradeAdviceRaw).length === 0) return;
+
+                const { ctx, chartArea, scales } = chart;
+                const labels = chart.data.labels || [];
+                const eventsOn = !!document.getElementById('layer-event')?.checked;
+
+                ctx.save();
+                labels.forEach((label, index) => {
+                    const advices = getAdviceTypes(label);
+                    if (advices.length === 0) return;
+
+                    const x = scales.x.getPixelForValue(index);
+
+                    // Y del punto prezzo (prezzo mercato, altrimenti prezzo in valuta); se assente usa la base del grafico
+                    let pointY = null;
+                    [0, 1].forEach(di => {
+                        if (pointY !== null || !chart.isDatasetVisible(di)) return;
+                        const v = chart.data.datasets[di].data[index];
+                        const el = chart.getDatasetMeta(di).data[index];
+                        if (v !== null && v !== undefined && el && isFinite(el.y)) pointY = el.y;
+                    });
+                    if (pointY === null) pointY = chartArea.bottom;
+
+                    // Lascia libere le pallino degli eventi (N/D/I) che stanno in alto
+                    let rows = 0;
+                    if (eventsOn) {
+                        if (eventDataRaw[label]) rows++;
+                        const ie = eventInstrumentRaw[label];
+                        if (Array.isArray(ie) && ie.length > 0) rows++;
+                    }
+                    const yTop = chartArea.top + 4 + rows * 18;
+                    const avail = pointY - 6 - yTop;
+                    const h = Math.max(12, Math.min(30, avail));
+
+                    const offsets = advices.length > 1 ? [-12, 12] : [0];
+                    advices.forEach((a, i) => {
+                        drawBlockArrow(ctx, x + offsets[i], yTop, h, a === 'buy' ? 'up' : 'down');
+                    });
+                });
+                ctx.restore();
+            }
+        };
+
         // Esporta il grafico andamentale come immagine PNG (sfondo bianco + titolo)
         function exportChartImage() {
             const src = document.getElementById('chartCanvas');
@@ -1568,6 +1681,12 @@
                     volumeDataRaw = jsonResponse.volume;
                 } else {
                     volumeDataRaw = {};
+                }
+
+                if (jsonResponse.trade_advice && typeof jsonResponse.trade_advice === 'object') {
+                    tradeAdviceRaw = jsonResponse.trade_advice;
+                } else {
+                    tradeAdviceRaw = {};
                 }
 
                 trendDataRaw.sort((a, b) => new Date(a.date_start || a.date) - new Date(b.date_start || b.date));
@@ -1800,6 +1919,15 @@
                 const d = new Date(date);
                 if (isNaN(d)) return;
                 if (!filterStart || d >= filterStart) {
+                    ensureDateEntry(date);
+                }
+            });
+
+            // Le date con un trade advice devono esistere sull'asse X anche senza prezzo
+            Object.keys(tradeAdviceRaw).forEach(date => {
+                const d = new Date(date);
+                if (isNaN(d)) return;
+                if ((!filterStart || d >= filterStart) && (!filterEnd || d <= filterEnd) && getAdviceTypes(date).length > 0) {
                     ensureDateEntry(date);
                 }
             });
@@ -2078,7 +2206,7 @@
                         }
                     ]
                 },
-                plugins: [forceArrowsPlugin, rsiArrowsPlugin, invariancePointsPlugin, {
+                plugins: [forceArrowsPlugin, rsiArrowsPlugin, invariancePointsPlugin, tradeAdvicePlugin, {
                     id: 'eventsPlugin',
                     afterDatasetsDraw(chart) {
                         if (!document.getElementById('layer-event')?.checked) return;
@@ -2314,6 +2442,11 @@
                                                 });
                                             });
                                         }
+                                    }
+                                    if (document.getElementById('layer-trade-advice')?.checked) {
+                                        getAdviceTypes(context[0].chart.data.labels[index]).forEach(a => {
+                                            lines.push(a === 'buy' ? '🟢 ▲ Advice: BUY' : '🔴 ▼ Advice: SELL');
+                                        });
                                     }
                                     const shortDS = context[0].chart.data.datasets.find(ds => ds.label === 'Short (%)');
                                     if (shortDS && !shortDS.hidden) {
