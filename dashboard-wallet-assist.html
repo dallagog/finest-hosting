@@ -4,7 +4,7 @@
 <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Assist 0.1</title>
+    <title>Assist 1.1</title>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js">
     </script>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js">
@@ -268,86 +268,6 @@
             background: rgba(255, 255, 255, 0.2);
         }
 
-        /* ── Menu List ── */
-        ul {
-            list-style: none;
-            padding-left: 0;
-            margin: 0;
-        }
-
-        li {
-            margin: 2px 0;
-            cursor: pointer;
-            font-size: 14px;
-            position: relative;
-        }
-
-        /* Voci di primo livello: grassetto */
-        #menu-container>ul>li>a {
-            display: flex;
-            justify-content: space-between;
-            align-items: center;
-            padding: 7px 10px;
-            background: #f4f4f4;
-            border-left: 3px solid #999;
-            color: #000;
-            text-decoration: none;
-            font-weight: 700;
-            transition: background 0.2s, border-left-color 0.2s, padding-left 0.2s;
-        }
-
-        #menu-container>ul>li>a:hover,
-        #menu-container>ul>li.open>a {
-            background: #e8e8e8;
-            border-left-color: #000;
-        }
-
-        /* Voci di sottomenu: peso normale */
-        .submenu li>a {
-            display: block;
-            padding: 5px 10px;
-            background: #fafafa;
-            border-left: 2px solid #ddd;
-            color: #333;
-            text-decoration: none;
-            font-weight: 400;
-            font-size: 13px;
-            transition: background 0.2s, border-left-color 0.2s, padding-left 0.2s;
-        }
-
-        .submenu li>a:hover {
-            background: #eee;
-            border-left-color: #555;
-            padding-left: 15px;
-        }
-
-        /* Indicatore freccia nel link principale */
-        .menu-arrow {
-            font-size: 10px;
-            color: #888;
-            transition: transform 0.2s;
-            flex-shrink: 0;
-            margin-left: 8px;
-        }
-
-        #menu-container>ul>li.open>a .menu-arrow {
-            transform: rotate(90deg);
-            color: #000;
-        }
-
-        .submenu {
-            margin-left: 16px;
-            display: none;
-            border-left: 1px solid #ddd;
-            padding-left: 8px;
-        }
-
-        .open>.submenu {
-            display: block;
-        }
-
-
-
         /* Messages */
         .message {
             padding: 15px;
@@ -583,6 +503,15 @@
         /* Per le righe dei totali */
         .data-table tbody tr[style*="font-weight: bold"] {
             background-color: #f5f5f5 !important;
+        }
+
+        /* Righe deselezionate (Redditività) */
+        .data-table tbody tr.row-deselected td {
+            opacity: 0.45;
+        }
+
+        body.exporting-pdf tr.row-deselected {
+            display: none !important;
         }
 
         /* Drag Handle */
@@ -948,16 +877,6 @@
         <div id="mainContent" style="display:none;">
             <div id="message" class="message"></div>
 
-            <div class="collapsible-container">
-                <div class="collapsible-header" onclick="toggleCollapsible(this)">
-                    <h2 id="menuTitle">Menu</h2>
-                    <span class="toggle-btn">+</span>
-                </div>
-                <div class="collapsible-content" id="menu-container">
-                    <p style="color:var(--neon-blue);" id="menuLoading">Caricamento menu in corso...</p>
-                </div>
-            </div>
-
             <div id="filter-section" class="collapsible-container">
                 <div class="collapsible-header" onclick="toggleCollapsible(this)" style="position:relative;">
                     <h2 id="filtersPeriodTitle"></h2>
@@ -1030,12 +949,21 @@
                 </div>
             </div>
 
+            <div id="wallet-assist-section" class="collapsible-container">
+                <div class="collapsible-header" onclick="toggleCollapsible(this)">
+                    <h2 id="walletAssistSectionTitle">Wallet Assist</h2>
+                    <span class="toggle-btn">-</span>
+                </div>
+                <div class="collapsible-content active" id="wallet-assist-content">
+                </div>
+            </div>
+
             <div id="profitability-section" class="collapsible-container" style="display:none;">
                 <div class="collapsible-header" onclick="toggleCollapsible(this)">
                     <h2 id="profitabilityTableTitle">Redditività</h2>
-                    <span class="toggle-btn">-</span>
+                    <span class="toggle-btn">+</span>
                 </div>
-                <div class="collapsible-content active">
+                <div class="collapsible-content">
                     <div class="portfolio-controls">
                         <div class="grouping-container">
                             <label for="profitability-grouping-select">Raggruppa per:</label>
@@ -1228,6 +1156,7 @@
         function updatePageTranslations() {
             const map = {
                 'dashboardTitle': 'int.wallet.assist',
+                'walletAssistSectionTitle': 'int.wallet.assist',
                 'userLabel': 'int.user.label',
                 'filtersPeriodTitle': 'int.filter',
                 'reportsTitle': 'int.reports.title',
@@ -2383,6 +2312,7 @@
         let profitabilityTableColumns = [];
         let currentProfitabilitySort = { column: null, direction: 'asc' };
         let currentProfitabilityGroup = null;
+        let deselectedProfitability = new Set(); // righe deselezionate (default: tutte selezionate)
 
         async function loadProfitability() {
             try {
@@ -2419,6 +2349,7 @@
                     }
 
                     profitabilityData = [];
+                    deselectedProfitability = new Set();
                     let rawYield = data.portfolioyield;
 
                     // Handle both formats: direct array or object with 'portfolioyield' key
@@ -2539,10 +2470,21 @@
 
             // Row number header
             const thRowNumP = document.createElement('th');
-            thRowNumP.textContent = '#';
+            const chkAll = document.createElement('input');
+            chkAll.type = 'checkbox';
+            chkAll.style.cssText = 'cursor:pointer; margin-right:4px; vertical-align:middle;';
+            const nSel = displayData.filter(i => !deselectedProfitability.has(i)).length;
+            chkAll.checked = displayData.length > 0 && nSel === displayData.length;
+            chkAll.indeterminate = nSel > 0 && nSel < displayData.length;
+            chkAll.addEventListener('change', () => {
+                displayData.forEach(i => chkAll.checked ? deselectedProfitability.delete(i) : deselectedProfitability.add(i));
+                renderProfitabilityTable();
+            });
+            thRowNumP.appendChild(chkAll);
+            thRowNumP.appendChild(document.createTextNode('#'));
             thRowNumP.style.textAlign = 'center';
-            thRowNumP.style.width = '36px';
-            thRowNumP.style.minWidth = '36px';
+            thRowNumP.style.width = '62px';
+            thRowNumP.style.minWidth = '62px';
             thRowNumP.style.color = '#999';
             thRowNumP.style.fontWeight = '400';
             thRowNumP.style.fontSize = '11px';
@@ -2633,7 +2575,8 @@
                     const groupItems = groups[group];
 
                     // Totale del gruppo (Sempre visibile, messo in testa)
-                    const groupTotal = calculateTotals(groupItems, profitabilityTableColumns);
+                    const selGroupItems = groupItems.filter(i => !deselectedProfitability.has(i));
+                    const groupTotal = calculateTotals(selGroupItems, profitabilityTableColumns);
 
                     // Sovrascrivi la prima colonna con la descrizione del gruppo
                     let groupName = group;
@@ -2664,27 +2607,27 @@
                     } else {
                         groupName = getTranslation(group);
                     }
-                    const groupDesc = `${groupName} (${groupItems.length})`;
+                    const groupDesc = `${groupName} (${selGroupItems.length === groupItems.length ? groupItems.length : selGroupItems.length + '/' + groupItems.length})`;
                     const firstCol = profitabilityTableColumns[0];
                     groupTotal[firstCol] = groupDesc;
 
-                    renderProfitabilityRow(groupTotal, tbody, true);
+                    renderProfitabilityRow(groupTotal, tbody, true, false, groupItems);
 
                     // Dettagli (solo se espanso)
                     if (isExpanded) {
                         groupItems.forEach(item => renderProfitabilityRow(item, tbody));
                     }
                 });
-                const grandTotal = calculateTotals(displayData, profitabilityTableColumns);
+                const grandTotal = calculateTotals(displayData.filter(i => !deselectedProfitability.has(i)), profitabilityTableColumns);
                 renderProfitabilityRow(grandTotal, tbody, true, true);
             } else {
                 displayData.forEach(item => renderProfitabilityRow(item, tbody));
-                const grandTotal = calculateTotals(displayData, profitabilityTableColumns);
+                const grandTotal = calculateTotals(displayData.filter(i => !deselectedProfitability.has(i)), profitabilityTableColumns);
                 renderProfitabilityRow(grandTotal, tbody, true, true);
             }
         }
 
-        function renderProfitabilityRow(item, tbody, isTotal = false, isGrandTotal = false) {
+        function renderProfitabilityRow(item, tbody, isTotal = false, isGrandTotal = false, groupItems = null) {
             const tr = document.createElement('tr');
             if (isTotal) {
                 tr.style.fontWeight = 'bold';
@@ -2702,11 +2645,34 @@
             tdRowNumP.style.color = '#bbb';
             tdRowNumP.style.fontSize = '11px';
             tdRowNumP.style.userSelect = 'none';
-            tdRowNumP.style.width = '36px';
-            tdRowNumP.style.minWidth = '36px';
+            tdRowNumP.style.width = '62px';
+            tdRowNumP.style.minWidth = '62px';
+            const chk = document.createElement('input');
+            chk.type = 'checkbox';
+            chk.style.cssText = 'cursor:pointer; margin-right:4px; vertical-align:middle;';
+            chk.addEventListener('click', (e) => e.stopPropagation());
             if (!isTotal) {
                 window._profitabilityRowCounter = (window._profitabilityRowCounter || 0) + 1;
-                tdRowNumP.textContent = window._profitabilityRowCounter;
+                const isSel = !deselectedProfitability.has(item);
+                chk.checked = isSel;
+                if (!isSel) tr.classList.add('row-deselected');
+                chk.addEventListener('change', () => {
+                    if (chk.checked) deselectedProfitability.delete(item);
+                    else deselectedProfitability.add(item);
+                    renderProfitabilityTable();
+                });
+                tdRowNumP.appendChild(chk);
+                tdRowNumP.appendChild(document.createTextNode(window._profitabilityRowCounter));
+            } else if (!isGrandTotal && groupItems) {
+                const n = groupItems.filter(i => !deselectedProfitability.has(i)).length;
+                chk.checked = n === groupItems.length;
+                chk.indeterminate = n > 0 && n < groupItems.length;
+                if (n === 0) tr.classList.add('row-deselected');
+                chk.addEventListener('change', () => {
+                    groupItems.forEach(i => chk.checked ? deselectedProfitability.delete(i) : deselectedProfitability.add(i));
+                    renderProfitabilityTable();
+                });
+                tdRowNumP.appendChild(chk);
             }
             tr.appendChild(tdRowNumP);
             profitabilityTableColumns.forEach((col, index) => {
