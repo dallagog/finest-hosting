@@ -4,7 +4,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Market Trend 0.1</title>
+    <title>Market Trend 0.5</title>
     <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
     <link rel="icon" type="image/png" href="images/icon-finest.png">
@@ -1461,52 +1461,71 @@
             return out;
         }
 
-        // Freccia "a blocco" (testa triangolare + gambo) con angoli arrotondati.
-        // dir = 'up'   -> punta verso l'alto (buy, verde)
-        // dir = 'down' -> punta verso il basso (sell, rossa)
-        // yTop = bordo superiore del rettangolo che contiene la freccia, h = altezza totale.
-        function drawBlockArrow(ctx, x, yTop, h, dir) {
-            const isUp = dir === 'up';
-            const hw = h * 0.36;          // semi-larghezza della testa
-            const sw = hw * 0.5;          // semi-larghezza del gambo
-            const headH = h * 0.5;        // altezza della testa
-            const r = 1.5;                // raggio di arrotondamento (spessore del bordo / 2 e' r)
-            const Y = (t) => isUp ? yTop + r + t : yTop + h - r - t;   // t = distanza dalla punta
-            const L = h - 2 * r;
-
-            const top = isUp ? '#2fae52' : '#f05a5a';
-            const bottom = isUp ? '#0b5a1f' : '#b01818';
-            const grad = ctx.createLinearGradient(0, yTop, 0, yTop + h);
-            grad.addColorStop(0, isUp ? top : bottom);
-            grad.addColorStop(1, isUp ? bottom : top);
-            const stroke = isUp ? '#0b5a1f' : '#b01818';
+        // Icona "carrello della spesa" in un badge tondo con effetto 3D (come nell'immagine di riferimento).
+        // kind = 'buy' -> badge verde, kind = 'sell' -> badge rosso. (cx, cy) = centro del badge, r = raggio.
+        function drawCartBadge(ctx, cx, cy, r, kind) {
+            const isBuy = kind === 'buy';
+            const light = isBuy ? '#3ec862' : '#ff6b6b';
+            const mid = isBuy ? '#1e9e43' : '#e02424';
+            const dark = isBuy ? '#0b5a1f' : '#9b1111';
 
             ctx.save();
-            ctx.shadowColor = 'rgba(0, 0, 0, 0.3)';
-            ctx.shadowBlur = 4;
-            ctx.shadowOffsetX = 1;
-            ctx.shadowOffsetY = 2;
+
+            // Badge tondo con sfumatura e ombra morbida
+            ctx.shadowColor = 'rgba(0, 0, 0, 0.35)';
+            ctx.shadowBlur = 6;
+            ctx.shadowOffsetX = 0;
+            ctx.shadowOffsetY = 3;
+            const grad = ctx.createRadialGradient(cx - r * 0.35, cy - r * 0.4, r * 0.1, cx, cy, r);
+            grad.addColorStop(0, light);
+            grad.addColorStop(0.6, mid);
+            grad.addColorStop(1, dark);
             ctx.beginPath();
-            ctx.moveTo(x, Y(0));
-            ctx.lineTo(x + hw - r, Y(headH));
-            ctx.lineTo(x + sw, Y(headH));
-            ctx.lineTo(x + sw, Y(L));
-            ctx.lineTo(x - sw, Y(L));
-            ctx.lineTo(x - sw, Y(headH));
-            ctx.lineTo(x - hw + r, Y(headH));
-            ctx.closePath();
+            ctx.arc(cx, cy, r, 0, Math.PI * 2);
             ctx.fillStyle = grad;
             ctx.fill();
             ctx.shadowColor = 'transparent';
+
+            // Carrello bianco (coordinate normalizzate: raggio del badge = 1)
+            ctx.translate(cx, cy);
+            ctx.scale(r, r);
+            ctx.fillStyle = '#ffffff';
+            ctx.strokeStyle = '#ffffff';
+            ctx.lineCap = 'round';
             ctx.lineJoin = 'round';
-            ctx.lineWidth = r * 2;
-            ctx.strokeStyle = grad;
+
+            // Manico + base
+            ctx.lineWidth = 0.11;
+            ctx.beginPath();
+            ctx.moveTo(-0.66, -0.40);
+            ctx.lineTo(-0.46, -0.40);
+            ctx.lineTo(-0.30, 0.26);
+            ctx.lineTo(0.42, 0.26);
             ctx.stroke();
+
+            // Cestino
+            ctx.beginPath();
+            ctx.moveTo(-0.40, -0.24);
+            ctx.lineTo(0.56, -0.24);
+            ctx.lineTo(0.46, 0.14);
+            ctx.lineTo(-0.30, 0.14);
+            ctx.closePath();
+            ctx.fill();
+
+            // Ruote
+            ctx.beginPath();
+            ctx.arc(-0.14, 0.52, 0.11, 0, Math.PI * 2);
+            ctx.arc(0.32, 0.52, 0.11, 0, Math.PI * 2);
+            ctx.fill();
+
             ctx.restore();
         }
 
-        // Frecce dei trade advice: buy = verde verso l'alto, sell = rossa verso il basso.
-        // Sono disegnate nello spazio tra il punto del prezzo e il bordo superiore del grafico.
+        // Trade advice: carrello verde = buy, carrello rosso = sell.
+        // Il carrello e' disegnato 2 cm sopra il punto del prezzo (1 cm CSS = 96/2.54 px),
+        // restando sempre dentro l'area del grafico e sotto i pallini degli eventi.
+        const TRADE_ADVICE_GAP_PX = 2 * 96 / 2.54;
+        const TRADE_ADVICE_RADIUS = 14;
         const tradeAdvicePlugin = {
             id: 'tradeAdvice',
             afterDatasetsDraw(chart) {
@@ -1516,13 +1535,14 @@
                 const { ctx, chartArea, scales } = chart;
                 const labels = chart.data.labels || [];
                 const eventsOn = !!document.getElementById('layer-event')?.checked;
+                const R = TRADE_ADVICE_RADIUS;
 
                 ctx.save();
                 labels.forEach((label, index) => {
                     const advices = getAdviceTypes(label);
                     if (advices.length === 0) return;
 
-                    const x = scales.x.getPixelForValue(index);
+                    const xBase = scales.x.getPixelForValue(index);
 
                     // Y del punto prezzo (prezzo mercato, altrimenti prezzo in valuta); se assente usa la base del grafico
                     let pointY = null;
@@ -1534,20 +1554,25 @@
                     });
                     if (pointY === null) pointY = chartArea.bottom;
 
-                    // Lascia libere le pallino degli eventi (N/D/I) che stanno in alto
+                    // Pallini evento (N/D/I) in alto: il carrello non deve coprirli
                     let rows = 0;
                     if (eventsOn) {
                         if (eventDataRaw[label]) rows++;
                         const ie = eventInstrumentRaw[label];
                         if (Array.isArray(ie) && ie.length > 0) rows++;
                     }
-                    const yTop = chartArea.top + 4 + rows * 18;
-                    const avail = pointY - 6 - yTop;
-                    const h = Math.max(12, Math.min(30, avail));
+                    const minY = chartArea.top + 4 + rows * 18 + R;
+                    const maxY = pointY - R - 4;                    // non coprire il punto del prezzo
 
-                    const offsets = advices.length > 1 ? [-12, 12] : [0];
+                    let cy = pointY - TRADE_ADVICE_GAP_PX;          // 2 cm sopra il punto
+                    if (cy < minY) cy = minY;                       // resta nel grafico
+                    if (cy > maxY) cy = Math.max(maxY, chartArea.top + R + 2);
+
+                    const spread = R + 2;
                     advices.forEach((a, i) => {
-                        drawBlockArrow(ctx, x + offsets[i], yTop, h, a === 'buy' ? 'up' : 'down');
+                        let cx = xBase + (advices.length > 1 ? (i === 0 ? -spread : spread) : 0);
+                        cx = Math.min(Math.max(cx, chartArea.left + R), chartArea.right - R);   // resta nel grafico
+                        drawCartBadge(ctx, cx, cy, R, a);
                     });
                 });
                 ctx.restore();
@@ -2445,7 +2470,7 @@
                                     }
                                     if (document.getElementById('layer-trade-advice')?.checked) {
                                         getAdviceTypes(context[0].chart.data.labels[index]).forEach(a => {
-                                            lines.push(a === 'buy' ? '🟢 ▲ Advice: BUY' : '🔴 ▼ Advice: SELL');
+                                            lines.push(a === 'buy' ? '🛒🟢 Advice: BUY' : '🛒🔴 Advice: SELL');
                                         });
                                     }
                                     const shortDS = context[0].chart.data.datasets.find(ds => ds.label === 'Short (%)');
