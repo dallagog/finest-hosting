@@ -4,7 +4,7 @@
 <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Wallet Assist 0.4</title>
+    <title>Wallet Assist 0.1</title>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
@@ -3190,10 +3190,10 @@
         let walletTimer = null;
         let walletRunId = 0;
 
-        const WA_DATE_KEYS = ['date_event', 'date_operation', 'date_trade', 'date_value', 'date_settlement', 'date', 'data'];
+        const WA_DATE_KEYS = ['date_trade', 'date_event', 'date_operation', 'date_value', 'date_settlement', 'date', 'data'];
         const WA_QTY_KEYS = ['quantity', 'qty', 'qta'];
         const WA_PRICE_KEYS = ['price', '$price', 'price_trade', 'price_unit', 'price_end'];
-        const WA_AMOUNT_KEYS = ['amount', '$amount', 'amount_curr', 'cost_amount', '$cost_amount_curr', 'controvalore', 'value'];
+        const WA_AMOUNT_KEYS = ['amount:net', 'amount', '$amount', 'amount_curr', 'cost_amount', '$cost_amount_curr', 'controvalore', 'value'];
         const WA_CCY_KEYS = ['id_currency', 'currency'];
 
         function waTr(key, fallback) {
@@ -3254,14 +3254,37 @@
             return [];
         }
 
+        // Helper per estrarre il valore prima dei due punti
+        function waParseColon(val) {
+            if (val === undefined || val === null) return undefined;
+            const s = String(val).trim();
+            const idx = s.indexOf(':');
+            if (idx > -1) return s.substring(0, idx);
+            return s;
+        }
+
+        // Helper per estrarre la valuta dopo i due punti
+        function waGetCurrencyFromColon(val) {
+            if (val === undefined || val === null) return '';
+            const s = String(val).trim();
+            const idx = s.indexOf(':');
+            if (idx > -1) return s.substring(idx + 1);
+            return '';
+        }
+
         function waClassifyTrade(t) {
-            const type = String(waPick(t, ['type_event', 'event_type', 'type', 'operation', 'op']) ?? '').toUpperCase();
-            if (/BB$/.test(type) || /BUY|ACQ/.test(type)) return 'buy';
-            if (/BA$/.test(type) || /SELL|VEND/.test(type)) return 'sell';
-            if (!type) {
-                const q = parseFloat(String(waPick(t, WA_QTY_KEYS) ?? '').replace(',', '.'));
-                if (isFinite(q) && q !== 0) return q > 0 ? 'buy' : 'sell';
+            // Priorità all'event_sign se presente
+            if (t.event && t.event.event_sign) {
+                if (t.event.event_sign === 'C') return 'buy';
+                if (t.event.event_sign === 'D') return 'sell';
             }
+            const type = String(waPick(t, ['id_event', 'type_event', 'type', 'operation', 'op']) ?? '').toUpperCase();
+            if (type.includes('BB') || /BUY|ACQ/.test(type)) return 'buy';
+            if (type.includes('BA') || /SELL|VEND/.test(type)) return 'sell';
+
+            const q = parseFloat(String(waPick(t, WA_QTY_KEYS) ?? '').replace(',', '.'));
+            if (isFinite(q) && q !== 0) return q > 0 ? 'buy' : 'sell';
+
             return 'other';
         }
 
@@ -3320,9 +3343,9 @@
                 id_account: s.account,
                 id_instrument: s.instrument,
                 account_level: s.level,
-                account_level_yield: s.levelYield, // ✅ Aggiunto per costruire il path corretto (es. #EMVL.json)
-                currency: s.currency,              // ✅ Valuta dell'utente (es. EUR)
-                instr_currency: s.instrCurrency || s.currency // ✅ Valuta dello strumento (es. USD)
+                account_level_yield: s.levelYield,
+                currency: s.currency,
+                instr_currency: s.instrCurrency || s.currency
             };
             const resp = await fetch(`${API_URL}/gettrade`, {
                 method: 'POST',
@@ -3441,28 +3464,30 @@
             let head;
             if (ev.kind === 'trade') {
                 const t = ev.raw;
-                const typeKey = waPick(t, ['type_event', 'event_type', 'type']);
+                const eventShort = (t.event && (t.event.event_short || t.event.event_description)) || t.id_event || '';
                 const sideLabel = ev.side === 'buy' ? waTr('int.buy', 'Acquisto') : ev.side === 'sell' ? waTr('int.sell', 'Vendita') : waTr('int.operation', 'Operazione');
-                const typeLabel = typeKey ? waTr(String(typeKey), String(typeKey)) : '';
-                head = `<b>${waEsc(sideLabel)}</b>${typeLabel && typeLabel !== sideLabel ? ' · ' + waEsc(typeLabel) : ''}`;
+
+                head = `<b>${waEsc(sideLabel)}</b>${eventShort ? ' · ' + waEsc(eventShort) : ''}`;
+
                 addRow(waTr('int.date', 'Data'), waFmtDate(ev.date));
                 addRow(waTr('int.account.code', 'Conto'), ev.acc);
-                addRow(waTr('int.instrument', 'Strumento'), ev.instr);
-                const q = waPick(t, WA_QTY_KEYS);
+                addRow(waTr('int.instrument', 'Strumento'), t.id_instrument || ev.instr);
+
+                const q = waParseColon(t.quantity);
                 if (q !== undefined) addRow(waTr('int.quantity', 'Quantità'), waFmtNum(q));
-                const pr = waPick(t, WA_PRICE_KEYS);
+
+                const pr = waParseColon(t.price);
                 if (pr !== undefined) addRow(waTr('int.price', 'Prezzo'), waFmtNum(pr));
 
-                let am = waPick(t, WA_AMOUNT_KEYS);
-                if (am === undefined && pr !== undefined && q !== undefined) {
-                    const pn = parseFloat(String(pr).replace(',', '.'));
-                    const qn = Math.abs(parseFloat(String(q).replace(',', '.')));
-                    if (isFinite(pn) && isFinite(qn)) am = +(pn * qn).toFixed(2);
+                const net = waParseColon(t['amount:net']);
+                if (net !== undefined) {
+                    const ccy = waGetCurrencyFromColon(t['amount:net']);
+                    addRow(waTr('int.amount', 'Controvalore Netto'), `${waFmtNum(net)} ${ccy}`, true);
                 }
-                if (am !== undefined) addRow(waTr('int.amount', 'Controvalore'), waFmtNum(am), true);
 
-                const cc = waPick(t, WA_CCY_KEYS);
-                if (cc !== undefined) addRow(waTr('int.currency', 'Divisa'), cc);
+                const cc = waGetCurrencyFromColon(t['amount:net']) || t.currency;
+                if (cc) addRow(waTr('int.currency', 'Divisa'), cc);
+
             } else {
                 const a = ev.raw;
                 head = `<b>Advice ${ev.side === 'buy' ? 'BUY' : 'SELL'}</b>`;
@@ -3499,13 +3524,17 @@
                 const cached = walletTradeCache.get(sel.key);
                 if (!cached || cached.error) return;
                 (cached.rows || []).forEach(raw => {
-                    const d = waParseDate(waPick(raw, WA_DATE_KEYS));
+                    // Estrai solo le operazioni dove isquantity è true
+                    if (!raw.event || raw.event.event_isquantity !== true) return;
+
+                    const d = waParseDate(raw.date_trade || raw.date_evaluation || raw.date_settlement);
                     if (!d) return;
                     if (from && d < from) return;
                     if (d > to) return;
+
                     const side = waClassifyTrade(raw);
                     events.push({
-                        kind: 'trade', side, date: d, acc: sel.account, instr: sel.instrument,
+                        kind: 'trade', side, date: d, acc: sel.account, instr: raw.id_instrument || sel.instrument,
                         desc: sel.description, raw, key: sel.key
                     });
                 });
