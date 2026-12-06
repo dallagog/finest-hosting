@@ -4,7 +4,7 @@
 <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Wallet Assist 0.1</title>
+    <title>Wallet Assist 0.2</title>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
@@ -39,6 +39,7 @@
         /* Scrollbar */
         ::-webkit-scrollbar {
             width: 8px;
+            height: 8px;
         }
 
         ::-webkit-scrollbar-track {
@@ -557,7 +558,7 @@
         .wa-actions {
             display: flex;
             align-items: center;
-            gap: 12px;
+            gap: 8px;
             font-size: 12px;
             color: #666;
         }
@@ -622,14 +623,16 @@
             margin-top: 2px;
         }
 
+        /* ALTEZZA AUMENTATA 5X (da 54px a 270px) */
         .wa-track {
             position: relative;
-            min-height: 54px;
-            /* Alzato per permettere lo stacking verticale */
+            min-height: 270px;
         }
 
         .wa-axis .wa-track {
             height: 34px;
+            /* L'asse rimane sottile */
+            min-height: 34px;
         }
 
         .wa-axis .wa-track::after {
@@ -716,24 +719,50 @@
         }
 
         .wa-pill:hover {
-            transform: translateY(-1px) scale(1.08);
+            transform: translateY(-1px) scale(1.15);
             z-index: 10;
             box-shadow: 0 6px 14px rgba(0, 0, 0, .28);
         }
 
+        /* STILI PER I TRIANGOLI (SENZA SFONDO) */
         .wa-pill.trade.buy,
+        .wa-pill.trade.sell,
+        .wa-pill.trade.other {
+            background: transparent !important;
+            border: none !important;
+            box-shadow: none !important;
+            font-size: 15px;
+            padding: 0;
+            width: 16px;
+            height: 16px;
+            display: inline-flex;
+            justify-content: center;
+            align-items: center;
+        }
+
+        .wa-pill.trade.buy {
+            color: #2e7d32 !important;
+        }
+
+        .wa-pill.trade.sell {
+            color: #d32f2f !important;
+        }
+
+        .wa-pill.trade.other {
+            color: #9e9e9e !important;
+        }
+
+        /* Manteniamo il key per la legenda con sfondo per visibilità */
         .wa-key.trade.buy {
             background: #2e7d32;
             color: #fff;
         }
 
-        .wa-pill.trade.sell,
         .wa-key.trade.sell {
             background: #d32f2f;
             color: #fff;
         }
 
-        .wa-pill.trade.other,
         .wa-key.trade.other {
             background: #9e9e9e;
             color: #fff;
@@ -1294,6 +1323,18 @@
                         </div>
                         <div class="wa-actions">
                             <span id="wa-status"></span>
+                            <button onclick="walletZoom(1)" title="Ingrandisci (Zoom In)"
+                                style="padding:4px 8px; margin:0; font-size:12px; background:#555; border-color:#555;">
+                                <i class="fa fa-search-plus"></i>
+                            </button>
+                            <button onclick="walletZoom(-1)" title="Riduci (Zoom Out)"
+                                style="padding:4px 8px; margin:0; font-size:12px; background:#555; border-color:#555;">
+                                <i class="fa fa-search-minus"></i>
+                            </button>
+                            <button onclick="walletZoom(0)" title="Ripristina vista (Default)"
+                                style="padding:4px 8px; margin:0; font-size:12px; background:#555; border-color:#555;">
+                                <i class="fa fa-undo"></i> Default
+                            </button>
                             <button onclick="refreshWalletAssist(true)"
                                 style="padding:4px 12px; margin:0; font-size:12px;">
                                 <i class="fa fa-sync-alt"></i> <span id="waRefreshText">Aggiorna</span>
@@ -2032,6 +2073,7 @@
                 if (!loaded.Account) loaded.Account = { list: [] };
 
                 filterData = loaded;
+                walletViewRange = null; // Reset zoom
                 await _afterFilterLoaded_mergeAccounts();
                 syncSelectedAccountsFromFilter();
                 populateFilterUI();
@@ -2337,6 +2379,7 @@
 
                     if (responseData.status === 'ok') {
                         localStorage.setItem('lastFilter', filterDataString);
+                        walletViewRange = null; // Reset zoom
 
                         const applyBtn = document.getElementById('apply-filters');
                         const headerApplyBtn = document.getElementById('header-apply-btn');
@@ -3243,7 +3286,10 @@
         let walletTimer = null;
         let walletRunId = 0;
 
-        const WA_DATE_KEYS = ['date_trade', 'date_event', 'date_operation', 'date_value', 'date_settlement', 'date', 'data', 'date_advice', 'timestamp', 'date_time'];
+        // Stato dello zoom
+        let walletViewRange = null; // { start: Date, end: Date }
+
+        const WA_DATE_KEYS = ['date_advice', 'date_trade', 'date_event', 'date_operation', 'date_value', 'date_settlement', 'date', 'data', 'timestamp', 'date_time'];
         const WA_QTY_KEYS = ['quantity', 'qty', 'qta'];
         const WA_PRICE_KEYS = ['price', '$price', 'price_trade', 'price_unit', 'price_end'];
         const WA_AMOUNT_KEYS = ['amount:net', 'amount', '$amount', 'amount_curr', 'cost_amount', '$cost_amount_curr', 'controvalore', 'value'];
@@ -3476,6 +3522,7 @@
             if (force) {
                 walletTradeCache.clear();
                 walletAdvice = null;
+                walletViewRange = null; // Reset zoom
             }
             const statusEl = document.getElementById('wa-status');
             const setStatus = (txt) => { if (statusEl) statusEl.textContent = txt; };
@@ -3553,22 +3600,61 @@
             return `<div class="wa-tt-h">${head}</div>${rows.join('')}`;
         }
 
-        function waCollectEvents() {
-            const events = [];
+        function getWalletOriginalBounds() {
             const today = new Date();
             today.setHours(23, 59, 59, 999);
-            const from = (() => {
-                const f = (filterData && filterData.Filter) ? filterData.Filter : {};
-                const s = f.date_start || '';
-                const d = waParseDate(s);
-                return d || null;
-            })();
-            const to = (() => {
-                const f = (filterData && filterData.Filter) ? filterData.Filter : {};
-                const s = f.date_end || '';
-                const d = waParseDate(s);
-                return d || today;
-            })();
+            const f = (filterData && filterData.Filter) ? filterData.Filter : {};
+            const from = waParseDate(f.date_start || '') || null;
+            const to = waParseDate(f.date_end || '') || today;
+            return { from, to };
+        }
+
+        function walletZoom(action) {
+            const { from, to } = getWalletOriginalBounds();
+            if (!from || !to) return;
+
+            if (action === 0) { // Default / Reset
+                walletViewRange = null;
+                renderWalletAssist();
+                return;
+            }
+
+            if (!walletViewRange) {
+                walletViewRange = { start: new Date(from), end: new Date(to) };
+            }
+
+            const duration = walletViewRange.end.getTime() - walletViewRange.start.getTime();
+            const factor = action > 0 ? 0.2 : -0.2; // Zoom in 20%, zoom out 20%
+            const delta = duration * factor;
+            const center = walletViewRange.start.getTime() + duration / 2;
+
+            let newStart = new Date(center - (duration - delta) / 2);
+            let newEnd = new Date(center + (duration - delta) / 2);
+
+            // Clamp to original bounds
+            if (newStart < from) {
+                newStart = new Date(from);
+                newEnd = new Date(newStart.getTime() + (duration - delta));
+            }
+            if (newEnd > to) {
+                newEnd = new Date(to);
+                newStart = new Date(newEnd.getTime() - (duration - delta));
+            }
+
+            // Don't zoom out beyond original bounds
+            if (newStart <= from && newEnd >= to) {
+                walletViewRange = null; // back to full view
+            } else {
+                walletViewRange = { start: newStart, end: newEnd };
+            }
+            renderWalletAssist();
+        }
+
+        function waCollectEvents() {
+            const events = [];
+            const { from, to } = getWalletOriginalBounds();
+            const limitFrom = walletViewRange ? walletViewRange.start : from;
+            const limitTo = walletViewRange ? walletViewRange.end : to;
 
             const showTrades = document.getElementById('wa-filter-trades')?.checked ?? true;
             const showAdviceBuy = document.getElementById('wa-filter-advice-buy')?.checked ?? true;
@@ -3583,8 +3669,8 @@
 
                     const d = waParseDate(raw.date_trade || raw.date_evaluation || raw.date_settlement);
                     if (!d) return;
-                    if (from && d < from) return;
-                    if (d > to) return;
+                    if (limitFrom && d < limitFrom) return;
+                    if (d > limitTo) return;
 
                     const side = waClassifyTrade(raw);
                     events.push({
@@ -3645,10 +3731,12 @@
                     if (side === 'buy' && !showAdviceBuy) return;
                     if (side === 'sell' && !showAdviceSell) return;
 
-                    const d = waParseDate(waPick(raw, WA_DATE_KEYS));
+                    // Fix Date Advice
+                    const dStr = raw.date_advice || raw.date_trade || raw.date_evaluation || raw.date_settlement || raw.date || raw.timestamp;
+                    const d = waParseDate(dStr);
                     if (!d) return;
-                    if (from && d < from) return;
-                    if (d > to) return;
+                    if (limitFrom && d < limitFrom) return;
+                    if (d > limitTo) return;
 
                     events.push({
                         kind: 'advice', side, date: d, acc: raw.id_account || '', instr: instr, raw
@@ -3672,7 +3760,10 @@
             const { events, from, to } = waCollectEvents();
 
             let minD = from, maxD = to;
-            if (!minD || !maxD) {
+            if (walletViewRange) {
+                minD = walletViewRange.start;
+                maxD = walletViewRange.end;
+            } else if (!minD || !maxD) {
                 if (events.length) {
                     minD = events[0].date;
                     maxD = events[events.length - 1].date;
@@ -3723,21 +3814,22 @@
                     html += `<div class="wa-grid" style="left:${pct(t)}%"></div>`;
                 });
 
-                // Gestione sovrapposizioni (stacking verticale)
+                // Gestione sovrapposizioni (stacking verticale dinamico)
                 let lastPct = -10;
                 let stackLevel = 0;
+                const maxStackLevels = 15; // Circa 15 livelli * 16px = 240px (ci sta nei 270px)
 
                 events.forEach((ev, index) => {
                     const p = pct(ev.date);
 
-                    if (p - lastPct < 2.0) { // Se sono troppo vicini (es. meno del 2% di distanza)
-                        stackLevel = (stackLevel + 1) % 4; // Cicla su 4 livelli
+                    if (p - lastPct < 2.5) { // Se sono troppo vicini orizzontalmente
+                        stackLevel = (stackLevel + 1) % maxStackLevels;
                     } else {
                         stackLevel = 0;
                     }
                     lastPct = p;
 
-                    const top = 6 + stackLevel * 12;
+                    const top = 6 + stackLevel * 16;
                     const cls = `wa-pill ${ev.kind === 'trade' ? 'trade ' + ev.side : 'advice ' + ev.side}`;
                     const sym = ev.kind === 'trade'
                         ? (ev.side === 'buy' ? '▲' : ev.side === 'sell' ? '▼' : '●')
