@@ -4,7 +4,7 @@
 <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Wallet Assist 0.5</title>
+    <title>Wallet Assist 0.6</title>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
@@ -44,6 +44,7 @@
 
         ::-webkit-scrollbar-track {
             background: #eee;
+            border-radius: 4px;
         }
 
         ::-webkit-scrollbar-thumb {
@@ -552,10 +553,17 @@
             border-radius: 10px;
             background: #fff;
             border: 1px solid #eee;
+            cursor: grab;
+        }
+
+        .wa-scroll:active {
+            cursor: grabbing;
         }
 
         .wa-tl {
             padding: 12px 90px 12px 8px;
+            /* AUMENTATA LA MIN-WIDTH PER ABILITARE LO SCORRIMENTO ORIZZONTALE */
+            min-width: 2000px;
         }
 
         .wa-row {
@@ -676,7 +684,6 @@
             box-shadow: 0 1px 3px rgba(0, 0, 0, .18);
             transition: transform .12s, box-shadow .12s;
             z-index: 2;
-            /* Transizione per il posizionamento verticale */
             transition: top 0.2s ease-in-out, transform 0.12s, box-shadow 0.12s;
         }
 
@@ -3236,6 +3243,11 @@
         // Stato dello zoom
         let walletViewRange = null; // { start: Date, end: Date }
 
+        // Variabili per il drag-to-pan della timeline
+        let isDraggingTimeline = false;
+        let dragStartX = 0;
+        let dragScrollLeft = 0;
+
         const WA_DATE_KEYS = ['date_advice', 'date_trade', 'date_event', 'date_operation', 'date_value', 'date_settlement', 'date', 'data', 'timestamp', 'date_time'];
         const WA_QTY_KEYS = ['quantity', 'qty', 'qta'];
         const WA_PRICE_KEYS = ['price', '$price', 'price_trade', 'price_unit', 'price_end'];
@@ -3669,8 +3681,8 @@
                     if (side === 'buy' && !showAdviceBuy) return;
                     if (side === 'sell' && !showAdviceSell) return;
 
-                    // Usa date_advice come data principale per la timeline
-                    const dStr = raw.date_advice || raw.date_trade || raw.date_evaluation || raw.date_settlement || raw.date || raw.timestamp;
+                    // USA ESCLUSIVAMENTE date_advice COME DATA PRINCIPALE
+                    const dStr = raw.date_advice;
                     const d = waParseDate(dStr);
                     if (!d) return;
                     if (limitFrom && d < limitFrom) return;
@@ -3804,6 +3816,38 @@
                     tooltip.style.display = 'none';
                 });
             });
+
+            // Inizializza il Drag-to-Pan se non già fatto
+            if (!body.dataset.panInit) {
+                body.dataset.panInit = "true";
+                body.addEventListener('mousedown', (e) => {
+                    // Evita il trascinamento se clicchi su una pillola o sui bottoni
+                    if (e.target.closest('.wa-pill') || e.target.closest('button')) return;
+
+                    isDraggingTimeline = true;
+                    body.style.cursor = 'grabbing';
+                    dragStartX = e.pageX - body.offsetLeft;
+                    dragScrollLeft = body.scrollLeft;
+                });
+
+                body.addEventListener('mouseleave', () => {
+                    isDraggingTimeline = false;
+                    body.style.cursor = 'grab';
+                });
+
+                body.addEventListener('mouseup', () => {
+                    isDraggingTimeline = false;
+                    body.style.cursor = 'grab';
+                });
+
+                body.addEventListener('mousemove', (e) => {
+                    if (!isDraggingTimeline) return;
+                    e.preventDefault();
+                    const x = e.pageX - body.offsetLeft;
+                    const walk = (x - dragStartX) * 1.5; // Velocità di scorrimento
+                    body.scrollLeft = dragScrollLeft - walk;
+                });
+            }
         }
 
         // ========== INIT ==========
