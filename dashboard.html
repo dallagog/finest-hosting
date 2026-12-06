@@ -4,7 +4,7 @@
 <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Dashboard 0.2</title>
+    <title>Dashboard 1.0</title>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js">
     </script>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js">
@@ -985,6 +985,10 @@
                             style="padding:4px 14px; margin:0; font-size:12px; line-height:1.4;">
                             <i class="fa fa-line-chart"></i> <span id="trendTextHeader">Andamentale</span>
                         </button>
+                        <button onclick="openWalletAssist()"
+                            style="padding:4px 14px; margin:0; font-size:12px; line-height:1.4;">
+                            <i class="fa fa-wallet"></i> <span id="walletAssistTextHeader">Wallet Assist</span>
+                        </button>
                     </div>
                     <span id="dateEvaluationInfo"
                         style="font-size:12px; color:#666; font-weight:400; letter-spacing:0; white-space:nowrap; margin-right:12px;"></span>
@@ -1040,6 +1044,9 @@
                         <button id="apply-filters" style="flex: 1;">Applica Filtri</button>
                         <button onclick="openTrendGraph()" style="flex: 1;">
                             <i class="fa fa-line-chart"></i> <span id="trendText">Andamentale</span>
+                        </button>
+                        <button onclick="openWalletAssist()" style="flex: 1;">
+                            <i class="fa fa-wallet"></i> <span id="walletAssistText">Wallet Assist</span>
                         </button>
                         <button onclick="loadPDF()" style="flex: 1;">
                             <i class="fa fa-file-pdf-o"></i> <span id="generatePdfText">Genera PDF</span>
@@ -1471,6 +1478,14 @@
             // Aggiorna anche il testo del pulsante Andamentale nell'header
             const trendHeaderEl = document.getElementById('trendTextHeader');
             if (trendHeaderEl) trendHeaderEl.textContent = getTranslation('int.trend');
+            // Pulsante Wallet Assist (int.wallet.assist)
+            const walletAssistLabel = getTranslation('int.wallet.assist');
+            if (walletAssistLabel !== 'int.wallet.assist') {
+                ['walletAssistText', 'walletAssistTextHeader'].forEach(id => {
+                    const wEl = document.getElementById(id);
+                    if (wEl) wEl.textContent = walletAssistLabel;
+                });
+            }
 
             const applyFiltersText = getTranslation('int.apply.filters');
             if (applyFiltersText !== 'int.apply.filters') document.getElementById('apply-filters').textContent =
@@ -2829,6 +2844,27 @@
             }
 
             window.open(`dashboard-graph-trend.html?${params.toString()}`, '_blank');
+        }
+
+        function openWalletAssist() {
+            const u = credentials.username || localStorage.getItem('username');
+            const t = credentials.token || localStorage.getItem('token');
+            const l = credentials.language || localStorage.getItem('language') || 'it_IT';
+
+            let c = localStorage.getItem('currency') || 'EUR';
+            const currencyDisplay = document.getElementById('currencyDisplay');
+            if (currencyDisplay && currencyDisplay.textContent && currencyDisplay.textContent !== '-') {
+                const parts = currencyDisplay.textContent.split(' ');
+                c = parts.length > 1 ? parts[1] : parts[0];
+            }
+
+            if (!u || !t) {
+                showMessage("Sessione non valida per aprire Wallet Assist.", 'error');
+                return;
+            }
+
+            const params = new URLSearchParams({ username: u, token: t, language: l, currency: c });
+            window.open(`dashboard-wallet-assist.html?${params.toString()}`, '_blank');
         }
 
         // ========== PORTFOLIO TABLE ==========

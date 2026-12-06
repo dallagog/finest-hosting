@@ -1,0 +1,3141 @@
+<!DOCTYPE html>
+<html lang="it">
+
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Assist 0.1</title>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js">
+    </script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js">
+    </script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
+    <link rel="icon" type="image/png" href="images/icon-finest.png">
+
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Orbitron:wght@400;500;700;900&display=swap');
+
+        :root {
+            --bg-color: #f5f5f0;
+            --neon-cyan: #000000;
+            --neon-blue: #333333;
+            --glass-bg: #ffffff;
+            --text-color: #333333;
+            --border-color: #000000;
+        }
+
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Orbitron', sans-serif;
+            background-color: var(--bg-color);
+            padding: 20px;
+            color: var(--text-color);
+            min-height: 100vh;
+        }
+
+        /* Scrollbar */
+        ::-webkit-scrollbar {
+            width: 8px;
+        }
+
+        ::-webkit-scrollbar-track {
+            background: #eee;
+        }
+
+        ::-webkit-scrollbar-thumb {
+            background: #999;
+            border-radius: 4px;
+        }
+
+        ::-webkit-scrollbar-thumb:hover {
+            background: #666;
+        }
+
+        .main-container {
+            width: 100%;
+            max-width: none;
+            margin: 0;
+        }
+
+        /* Header */
+        .header-bar {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 30px;
+            padding: 20px;
+            background: var(--glass-bg);
+            border: 1px solid var(--border-color);
+            box-shadow: 0 2px 8px var(--shadow-color, rgba(0, 0, 0, 0.1));
+            border-radius: 8px;
+        }
+
+        .user-info-left {
+            flex: 1;
+            text-align: left;
+            font-size: 14px;
+            color: var(--neon-cyan);
+            display: flex;
+            flex-direction: column;
+            gap: 5px;
+        }
+
+        .user-info-row {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .flag-icon {
+            font-size: 18px;
+        }
+
+        h1 {
+            flex: 1;
+            text-align: center;
+            margin: 0;
+            font-weight: 700;
+            text-transform: uppercase;
+            letter-spacing: 2px;
+            color: #000;
+            font-size: 2em;
+        }
+
+        .expiration-subtitle {
+            text-align: center;
+            font-size: 0.9em;
+            color: #666;
+            margin-top: 5px;
+            font-weight: 400;
+            letter-spacing: 1px;
+        }
+
+        .logout-container {
+            flex: 1;
+            text-align: right;
+        }
+
+        .close-btn {
+            padding: 8px 16px;
+            background: rgba(255, 0, 0, 0.2);
+            border: 1px solid #ff3333;
+            color: #ff3333;
+            border-radius: 4px;
+            cursor: pointer;
+            font-family: inherit;
+            transition: all 0.3s;
+            font-weight: bold;
+        }
+
+        .close-btn:hover {
+            background: rgba(255, 0, 0, 0.4);
+            box-shadow: 0 0 10px #ff3333;
+        }
+
+        .logout-btn {
+            padding: 8px 16px;
+            background: #000;
+            border: 1px solid #000;
+            color: #fff;
+            border-radius: 4px;
+            cursor: pointer;
+            font-family: inherit;
+            transition: all 0.3s;
+            font-weight: bold;
+        }
+
+        .logout-btn:hover {
+            background: #333;
+            box-shadow: 0 2px 5px rgba(0, 0, 0, 0.2);
+        }
+
+        /* Collapsible / Panels */
+        .collapsible-container {
+            background: var(--glass-bg);
+            border: 1px solid #ddd;
+            padding: 20px;
+            margin-bottom: 20px;
+            border-radius: 8px;
+            box-shadow: 0 2px 5px rgba(0, 0, 0, 0.05);
+        }
+
+        .collapsible-header {
+            display: flex;
+            justify-content: space-between;
+            cursor: pointer;
+            user-select: none;
+            align-items: center;
+        }
+
+        .collapsible-header h2 {
+            font-size: 18px;
+            font-weight: 600;
+            color: #000;
+            margin: 0;
+        }
+
+        .toggle-btn {
+            font-size: 20px;
+            font-weight: bold;
+            color: #666;
+        }
+
+        .collapsible-content {
+            display: none;
+            margin-top: 15px;
+            border-top: 1px solid #eee;
+            padding-top: 15px;
+        }
+
+        .collapsible-content.active {
+            display: block;
+        }
+
+        /* Forms */
+        .filter-group {
+            margin-bottom: 15px;
+        }
+
+        .filter-group label {
+            display: block;
+            margin-bottom: 5px;
+            color: #666;
+            font-size: 0.9rem;
+        }
+
+        .filter-group input,
+        .filter-group select {
+            width: 100%;
+            padding: 10px;
+            background: #fff;
+            border: 1px solid #ccc;
+            color: #333;
+            font-family: inherit;
+            border-radius: 4px;
+        }
+
+        .filter-group select option {
+            background: #fff;
+            color: #000;
+        }
+
+        .filter-group input:focus,
+        .filter-group select:focus {
+            outline: none;
+            border-color: #000;
+            box-shadow: 0 0 5px rgba(0, 0, 0, 0.1);
+        }
+
+        button {
+            padding: 10px 20px;
+            background: #000;
+            border: 1px solid #000;
+            color: #fff;
+            font-family: inherit;
+            border-radius: 4px;
+            cursor: pointer;
+            font-size: 14px;
+            font-weight: bold;
+            transition: all 0.3s;
+            margin-right: 10px;
+            margin-bottom: 10px;
+        }
+
+        button:hover {
+            background: #333;
+            box-shadow: 0 2px 8px rgba(0, 0, 0, 0.2);
+        }
+
+        button:disabled {
+            background: #eee;
+            border-color: #ddd;
+            color: #aaa;
+            cursor: not-allowed;
+        }
+
+        .button-secondary {
+            background: rgba(255, 255, 255, 0.1);
+            border-color: #666;
+            color: #ccc;
+        }
+
+        .button-secondary:hover {
+            background: rgba(255, 255, 255, 0.2);
+        }
+
+        /* ── Menu List ── */
+        ul {
+            list-style: none;
+            padding-left: 0;
+            margin: 0;
+        }
+
+        li {
+            margin: 2px 0;
+            cursor: pointer;
+            font-size: 14px;
+            position: relative;
+        }
+
+        /* Voci di primo livello: grassetto */
+        #menu-container>ul>li>a {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 7px 10px;
+            background: #f4f4f4;
+            border-left: 3px solid #999;
+            color: #000;
+            text-decoration: none;
+            font-weight: 700;
+            transition: background 0.2s, border-left-color 0.2s, padding-left 0.2s;
+        }
+
+        #menu-container>ul>li>a:hover,
+        #menu-container>ul>li.open>a {
+            background: #e8e8e8;
+            border-left-color: #000;
+        }
+
+        /* Voci di sottomenu: peso normale */
+        .submenu li>a {
+            display: block;
+            padding: 5px 10px;
+            background: #fafafa;
+            border-left: 2px solid #ddd;
+            color: #333;
+            text-decoration: none;
+            font-weight: 400;
+            font-size: 13px;
+            transition: background 0.2s, border-left-color 0.2s, padding-left 0.2s;
+        }
+
+        .submenu li>a:hover {
+            background: #eee;
+            border-left-color: #555;
+            padding-left: 15px;
+        }
+
+        /* Indicatore freccia nel link principale */
+        .menu-arrow {
+            font-size: 10px;
+            color: #888;
+            transition: transform 0.2s;
+            flex-shrink: 0;
+            margin-left: 8px;
+        }
+
+        #menu-container>ul>li.open>a .menu-arrow {
+            transform: rotate(90deg);
+            color: #000;
+        }
+
+        .submenu {
+            margin-left: 16px;
+            display: none;
+            border-left: 1px solid #ddd;
+            padding-left: 8px;
+        }
+
+        .open>.submenu {
+            display: block;
+        }
+
+
+
+        /* Messages */
+        .message {
+            padding: 15px;
+            border-radius: 4px;
+            margin: 10px 0;
+            display: none;
+        }
+
+        .message.loading {
+            background: #f0f0f0;
+            color: #333;
+            border: 1px solid #ccc;
+            display: block;
+        }
+
+        .message.error {
+            background: #fff0f0;
+            color: #d32f2f;
+            border: 1px solid #d32f2f;
+        }
+
+        @keyframes pulse-highlight {
+
+            0%,
+            100% {
+                box-shadow: 0 0 10px var(--neon-cyan);
+                transform: scale(1);
+            }
+
+            50% {
+                box-shadow: 0 0 25px var(--neon-cyan), 0 0 40px var(--neon-cyan);
+                transform: scale(1.02);
+            }
+        }
+
+        .message.success {
+            background: rgba(0, 255, 0, 0.2);
+            color: #00ff00;
+            border: 1px solid #00ff00;
+            display: block;
+        }
+
+        .auth-error {
+            background: rgba(255, 193, 7, 0.1);
+            border: 1px solid #ffc107;
+            padding: 20px;
+            border-radius: 8px;
+            text-align: center;
+            margin: 20px 0;
+        }
+
+        .auth-error h3 {
+            color: #ffc107;
+            margin-bottom: 10px;
+        }
+
+        .auth-error button {
+            margin-top: 15px;
+            background: rgba(255, 193, 7, 0.2);
+            border-color: #ffc107;
+            color: #ffc107;
+        }
+
+        .auth-error button:hover {
+            background: #ffc107;
+            color: #000;
+        }
+
+        /* Reports List */
+        .reports-section {
+            margin-top: 20px;
+            padding-top: 15px;
+            border-top: 1px solid #eee;
+        }
+
+        .reports-section h3 {
+            font-size: 16px;
+            font-weight: 600;
+            margin-bottom: 10px;
+            color: #000;
+        }
+
+        .reports-controls {
+            margin-bottom: 10px;
+        }
+
+        .account-checkbox-item {
+            padding: 8px;
+            background: #fff;
+            border: 1px solid #ddd;
+            border-radius: 4px;
+            margin: 6px 0;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            transition: background 0.2s;
+        }
+
+        .account-checkbox-item:hover {
+            background: #f0f0f0;
+        }
+
+        .account-checkbox-item input[type="checkbox"] {
+            width: auto;
+            margin: 0;
+        }
+
+        .account-checkbox-item label {
+            cursor: pointer;
+            margin: 0;
+            font-size: 13px;
+            flex: 1;
+            color: #333;
+        }
+
+        /* Portfolio Table */
+        #portfolio-section {
+            margin-top: 20px;
+        }
+
+        .portfolio-controls {
+            margin-bottom: 15px;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .portfolio-controls label {
+            color: #000;
+            font-size: 14px;
+        }
+
+        .portfolio-controls select {
+            width: auto;
+            min-width: 200px;
+        }
+
+        #portfolio-table-container {
+            overflow-x: auto;
+        }
+
+        /* Unified Data Table Styles MODIFIED - AGGIUNTO RIGHE ALTERNE */
+        .data-table {
+            width: 100%;
+            border-collapse: collapse;
+            min-width: 800px;
+        }
+
+        .data-table th,
+        .data-table td {
+            padding: 6px 10px;
+            text-align: right;
+            border-bottom: 1px solid #eee;
+            color: #333;
+            height: 32px;
+            font-size: 13px;
+        }
+
+        /* First column alignment override (usually text/description) */
+        .data-table td:first-child,
+        .data-table th:first-child {
+            text-align: left;
+        }
+
+        .data-table th {
+            background: #f0f0f0;
+            color: #000;
+            font-weight: 600;
+            cursor: pointer;
+            user-select: none;
+            position: relative;
+            white-space: nowrap;
+        }
+
+        .data-table th:hover {
+            background: #e0e0e0;
+        }
+
+        .data-table th.sort-asc::after {
+            content: ' ▲';
+            font-size: 0.8em;
+        }
+
+        .data-table th.sort-desc::after {
+            content: ' ▼';
+            font-size: 0.8em;
+        }
+
+        /* RIGHE ALTERNE CHIARO/GRIGIO */
+        .data-table tbody tr {
+            transition: background 0.2s;
+            cursor: pointer;
+        }
+
+        .data-table tbody tr:nth-child(even) {
+            background-color: #f9f9f9;
+            /* Grigio chiaro */
+        }
+
+        .data-table tbody tr:nth-child(odd) {
+            background-color: #ffffff;
+            /* Bianco */
+        }
+
+        .data-table tbody tr:hover {
+            background: #f0f0f0 !important;
+            /* Grigio più scuro al passaggio del mouse */
+        }
+
+        .data-table tbody tr.selected {
+            background: #e0e0e0 !important;
+            /* Grigio per riga selezionata */
+            border-left: 3px solid #000;
+        }
+
+        /* Grouping Headers MODIFIED */
+        tr.group-header {
+            background: #f5f5f5;
+            font-weight: bold;
+            cursor: default;
+        }
+
+        tr.group-header td {
+            color: #000;
+            padding-top: 6px;
+            padding-bottom: 6px;
+        }
+
+        tr.group-header:hover {
+            background: #f5f5f5;
+        }
+
+        /* Per le righe dei totali */
+        .data-table tbody tr[style*="font-weight: bold"] {
+            background-color: #f5f5f5 !important;
+        }
+
+        /* Drag Handle */
+        .drag-handle {
+            display: inline-block;
+            width: 10px;
+            cursor: grab;
+            color: #999;
+            margin-right: 5px;
+        }
+
+        /* Stili per l'elenco rapporti (non table ma simile) */
+        #reports-list table {
+            width: 100%;
+            border-collapse: collapse;
+        }
+
+        #reports-list table thead tr {
+            background: rgba(0, 0, 0, 0.05);
+        }
+
+        #reports-list table tbody tr:nth-child(even) {
+            background-color: #f9f9f9;
+            /* Grigio chiaro */
+        }
+
+        #reports-list table tbody tr:nth-child(odd) {
+            background-color: #ffffff;
+            /* Bianco */
+        }
+
+        #reports-list table tbody tr:hover {
+            background-color: #f0f0f0 !important;
+        }
+
+        /* Modal Styles */
+        .modal-overlay {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0, 0, 0, 0.85);
+            display: none;
+            justify-content: center;
+            align-items: center;
+            z-index: 1000;
+            backdrop-filter: blur(5px);
+        }
+
+        .modal-content {
+            background: #fff;
+            border: 2px solid #000;
+            border-radius: 8px;
+            padding: 30px;
+            max-width: 500px;
+            width: 90%;
+            box-shadow: 0 4px 20px rgba(0, 0, 0, 0.1);
+            text-align: center;
+        }
+
+        .modal-header {
+            margin-bottom: 25px;
+        }
+
+        .modal-header h2 {
+            color: #000;
+            font-size: 1.5em;
+            text-transform: uppercase;
+        }
+
+        .sector-combobox-container {
+            margin-bottom: 25px;
+            text-align: left;
+        }
+
+        .sector-combobox-container label {
+            display: block;
+            margin-bottom: 8px;
+            font-size: 0.9em;
+            color: #666;
+        }
+
+        .sector-combobox-container select {
+            width: 100%;
+            padding: 12px;
+            font-size: 1em;
+            font-family: inherit;
+            border: 1px solid #ddd;
+            border-radius: 4px;
+            background-color: #f9f9f9;
+            color: #333;
+            cursor: pointer;
+            transition: all 0.3s;
+        }
+
+        .sector-combobox-container select:focus {
+            outline: none;
+            border-color: #000;
+            box-shadow: 0 0 5px rgba(0, 0, 0, 0.1);
+        }
+
+        .confirm-btn {
+            width: 100%;
+            padding: 12px;
+            background: #000;
+            color: #fff;
+            border: 1px solid #000;
+            border-radius: 4px;
+            font-size: 1em;
+            font-weight: bold;
+            cursor: pointer;
+            transition: all 0.3s;
+            margin-bottom: 10px;
+        }
+
+        .confirm-btn:hover {
+            background: #333;
+            box-shadow: 0 2px 8px rgba(0, 0, 0, 0.2);
+        }
+
+        .modal-footer {
+            margin-top: 20px;
+            text-align: center;
+        }
+
+        .grouping-container {
+            display: flex;
+            align-items: center;
+            gap: 15px;
+            margin-bottom: 15px;
+        }
+
+        .expand-toggle {
+            display: flex;
+            align-items: center;
+            gap: 5px;
+            font-size: 14px;
+            cursor: pointer;
+            user-select: none;
+        }
+
+        .expand-toggle input {
+            width: auto;
+            margin: 0;
+            cursor: pointer;
+        }
+
+        /* Nascondere elementi durante l'esportazione in PDF */
+        body.exporting-pdf button,
+        body.exporting-pdf .portfolio-controls button,
+        body.exporting-pdf .profitability-controls button,
+        body.exporting-pdf .portfolio-controls select,
+        body.exporting-pdf .portfolio-controls input[type="checkbox"],
+        body.exporting-pdf .portfolio-controls label,
+        body.exporting-pdf .grouping-container select,
+        body.exporting-pdf .grouping-container input,
+        body.exporting-pdf .grouping-container label,
+        body.exporting-pdf .expand-toggle,
+        body.exporting-pdf .reports-controls,
+        body.exporting-pdf .reports-section button,
+        body.exporting-pdf .collapsible-header .toggle-btn {
+            display: none !important;
+        }
+
+        body.exporting-pdf .collapsible-container {
+            border: none !important;
+            box-shadow: none !important;
+            padding: 10px !important;
+        }
+
+        body.exporting-pdf .data-table th,
+        body.exporting-pdf .data-table td {
+            border-bottom: none !important;
+            padding: 4px 8px !important;
+            font-size: 10px !important;
+        }
+
+        body.exporting-pdf .collapsible-header {
+            display: none !important;
+        }
+
+        body.exporting-pdf .collapsible-content {
+            display: block !important;
+            border-top: none !important;
+            padding-top: 5px !important;
+        }
+
+        /* Nascondi checkbox nelle tabelle durante l'esportazione */
+        body.exporting-pdf .data-table th:first-child,
+        body.exporting-pdf .data-table td:first-child {
+            display: none !important;
+        }
+
+        /* Stile per l'intestazione del PDF */
+        .pdf-header {
+            font-family: 'Arial', 'Helvetica', sans-serif;
+            padding: 15px 20px;
+            background: linear-gradient(135deg, #f8f9fa 0%, #e9ecef 100%);
+            border-radius: 8px;
+            border: 1px solid #dee2e6;
+            margin-bottom: 20px;
+            box-shadow: 0 2px 4px rgba(0, 0, 0, 0.05);
+        }
+
+        .pdf-header .pdf-title {
+            font-size: 18px;
+            font-weight: 700;
+            color: #2c3e50;
+            margin-bottom: 12px;
+            letter-spacing: 0.5px;
+            border-bottom: 2px solid #3498db;
+            padding-bottom: 8px;
+            display: inline-block;
+        }
+
+        .pdf-header .pdf-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 8px 30px;
+            font-size: 12px;
+            color: #34495e;
+        }
+
+        .pdf-header .pdf-grid .label {
+            font-weight: 600;
+            color: #2c3e50;
+        }
+
+        .pdf-header .pdf-grid .value {
+            font-weight: 400;
+            color: #555;
+        }
+
+        .pdf-header .pdf-divider {
+            border-top: 1px solid #dee2e6;
+            margin: 10px 0;
+        }
+
+        .pdf-header .pdf-reports-title {
+            font-size: 13px;
+            font-weight: 600;
+            color: #2c3e50;
+            margin: 8px 0 4px 0;
+        }
+
+        .pdf-header .pdf-report-list {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 4px 8px;
+            padding: 6px 10px;
+            background: #fff;
+            border: 1px solid #dee2e6;
+            border-radius: 6px;
+            max-height: 70px;
+            overflow-y: auto;
+            font-size: 10px;
+        }
+
+        .pdf-header .pdf-report-item {
+            background: #e9ecef;
+            padding: 2px 10px;
+            border-radius: 12px;
+            color: #2c3e50;
+            font-weight: 500;
+            white-space: nowrap;
+        }
+
+        .pdf-header .pdf-report-count {
+            font-weight: 600;
+            color: #2c3e50;
+        }
+
+        .pdf-header .pdf-no-reports {
+            color: #999;
+            font-size: 11px;
+            font-style: italic;
+            padding: 4px 0;
+        }
+
+        /* Stile per la tabella nel PDF */
+        body.exporting-pdf .data-table {
+            font-family: 'Arial', 'Helvetica', sans-serif !important;
+            font-size: 9px !important;
+            border-collapse: collapse !important;
+            width: 100% !important;
+        }
+
+        body.exporting-pdf .data-table th {
+            background: #2c3e50 !important;
+            color: #ffffff !important;
+            font-weight: 700 !important;
+            padding: 5px 8px !important;
+            text-align: center !important;
+            font-size: 9px !important;
+            border: 1px solid #2c3e50 !important;
+        }
+
+        body.exporting-pdf .data-table td {
+            padding: 4px 8px !important;
+            text-align: right !important;
+            font-size: 9px !important;
+            border: 1px solid #dee2e6 !important;
+            background: #ffffff !important;
+        }
+
+        body.exporting-pdf .data-table td:first-child,
+        body.exporting-pdf .data-table th:first-child {
+            text-align: left !important;
+            padding-left: 12px !important;
+        }
+
+        body.exporting-pdf .data-table tbody tr:nth-child(even) td {
+            background: #f8f9fa !important;
+        }
+
+        body.exporting-pdf .data-table tbody tr:nth-child(odd) td {
+            background: #ffffff !important;
+        }
+
+        body.exporting-pdf .data-table tbody tr[style*="font-weight: bold"] td {
+            background: #e9ecef !important;
+            font-weight: 700 !important;
+        }
+    </style>
+</head>
+
+<body>
+    <div class="main-container">
+        <div class="header-bar" id="headerBar" style="display:none;">
+            <div class="user-info-left">
+                <div class="user-info-row">
+                    <strong id="userLabel">Utente:</strong>
+                    <span id="usernameDisplay">-</span>
+                </div>
+                <div class="user-info-row">
+                    <span class="flag-icon" id="languageFlag"></span>
+                    <span id="languageDisplay">-</span>
+                    <span style="margin: 0 5px;">|</span>
+                    <span id="currencyDisplay">-</span>
+                </div>
+            </div>
+            <div style="flex: 1; text-align: center;">
+                <h1 id="dashboardTitle">Wallet Assist</h1>
+                <div class="expiration-subtitle" id="expirationSubtitle" style="display:none;"></div>
+            </div>
+            <div class="logout-container" style="display:flex; gap:8px; justify-content:flex-end; align-items:center;">
+                <button class="logout-btn" onclick="location.reload()" id="updateBtn">
+                    <i class="fa fa-refresh"></i> <span id="updateText">Aggiorna</span>
+                </button>
+                <button class="close-btn" onclick="logout()">
+                    <i class="fa fa-sign-out"></i> <span id="logoutText">Logout</span>
+                </button>
+            </div>
+        </div>
+
+        <div id="authCheck" style="display:none;" class="auth-error">
+            <h3>⚠️ <span id="sessionInvalidTitle">Sessione non valida</span></h3>
+            <p id="sessionInvalidMsg">Non sei autenticato o la sessione è scaduta.</p>
+            <button onclick="redirectToLogin()" id="backToLoginBtn">Torna al Login</button>
+        </div>
+
+        <div id="mainContent" style="display:none;">
+            <div id="message" class="message"></div>
+
+            <div class="collapsible-container">
+                <div class="collapsible-header" onclick="toggleCollapsible(this)">
+                    <h2 id="menuTitle">Menu</h2>
+                    <span class="toggle-btn">+</span>
+                </div>
+                <div class="collapsible-content" id="menu-container">
+                    <p style="color:var(--neon-blue);" id="menuLoading">Caricamento menu in corso...</p>
+                </div>
+            </div>
+
+            <div id="filter-section" class="collapsible-container">
+                <div class="collapsible-header" onclick="toggleCollapsible(this)" style="position:relative;">
+                    <h2 id="filtersPeriodTitle"></h2>
+                    <div id="header-quick-filters" onclick="event.stopPropagation()"
+                        style="display:flex; align-items:center; gap:12px; flex:1; justify-content:center; flex-wrap:wrap;">
+                        <label
+                            style="display:flex; align-items:center; gap:5px; font-size:12px; color:#555; font-weight:400; letter-spacing:0; white-space:nowrap; cursor:default;">
+                            <span id="headerDateStartLabel">Data iniziale</span>
+                            <input type="date" id="header-date-start"
+                                style="padding:4px 8px; border:1px solid #ccc; border-radius:4px; font-family:inherit; font-size:12px; cursor:pointer;">
+                        </label>
+                        <label
+                            style="display:flex; align-items:center; gap:5px; font-size:12px; color:#555; font-weight:400; letter-spacing:0; white-space:nowrap; cursor:default;">
+                            <span id="headerDateEndLabel">Data finale</span>
+                            <input type="date" id="header-date-end"
+                                style="padding:4px 8px; border:1px solid #ccc; border-radius:4px; font-family:inherit; font-size:12px; cursor:pointer;">
+                        </label>
+                        <button id="header-apply-btn" onclick="applyHeaderFilters()"
+                            style="padding:4px 14px; margin:0; font-size:12px; line-height:1.4;">
+                            <i class="fa fa-check"></i> <span id="headerApplyText">Applica</span>
+                        </button>
+                    </div>
+                    <span id="dateEvaluationInfo"
+                        style="font-size:12px; color:#666; font-weight:400; letter-spacing:0; white-space:nowrap; margin-right:12px;"></span>
+                    <span class="toggle-btn">+</span>
+                </div>
+                <div class="collapsible-content">
+                    <div style="display: flex; gap: 15px;">
+                        <div class="filter-group" style="flex: 1;">
+                            <label id="dateStartLabel">Data iniziale:</label>
+                            <input type="date" id="date-start">
+                        </div>
+                        <div class="filter-group" style="flex: 1;">
+                            <label id="dateEndLabel">Data finale:</label>
+                            <input type="date" id="date-end">
+                        </div>
+                    </div>
+                    <div style="display: flex; gap: 15px;">
+                        <div class="filter-group" style="flex: 1;">
+                            <label id="portfolioLabel">Portafoglio:</label>
+                            <select id="portfolio">
+                                <option value="" id="selectOption">-- seleziona --</option>
+                            </select>
+                        </div>
+                        <div class="filter-group" style="flex: 1;">
+                            <label id="profitabilityLabel">Redditività:</label>
+                            <select id="profitability">
+                                <option value="" id="selectOption2">-- seleziona --</option>
+                            </select>
+                        </div>
+                    </div>
+
+                    <div class="reports-section">
+                        <h3 id="reportsTitle">Rapporti</h3>
+                        <div class="reports-controls">
+                            <button id="selectAllBtn" onclick="selectAllReports()">
+                                <span id="selectAllText">Seleziona tutti</span>
+                            </button>
+                            <button id="deselectAllBtn" onclick="deselectAllReports()">
+                                <span id="deselectAllText">Deseleziona tutti</span>
+                            </button>
+                        </div>
+                        <div id="reports-list">
+                            <p style="color:var(--neon-blue);" id="reportsLoading">Caricamento rapporti in corso...</p>
+                        </div>
+                    </div>
+                    <div style="display: flex; gap: 15px; margin-top: 15px; flex-wrap: wrap;">
+                        <button id="apply-filters" style="flex: 1;">Applica Filtri</button>
+                    </div>
+                </div>
+            </div>
+
+            <div id="profitability-section" class="collapsible-container" style="display:none;">
+                <div class="collapsible-header" onclick="toggleCollapsible(this)">
+                    <h2 id="profitabilityTableTitle">Redditività</h2>
+                    <span class="toggle-btn">-</span>
+                </div>
+                <div class="collapsible-content active">
+                    <div class="portfolio-controls">
+                        <div class="grouping-container">
+                            <label for="profitability-grouping-select">Raggruppa per:</label>
+                            <select id="profitability-grouping-select" onchange="onProfitabilityGroupingChange()">
+                                <option value="">Nessun raggruppamento</option>
+                            </select>
+
+                            <label class="expand-toggle">
+                                <input type="checkbox" id="expand-profitability-details"
+                                    onchange="renderProfitabilityTable()">
+                                <span id="expandProfitabilityLabel">Espandi</span>
+                            </label>
+
+                            <!-- Pulsante Andamentale RIMOSSO da qui -->
+                        </div>
+                        <button id="profitabilityGraphBtn" onclick="openGraphNewWindow('profitability')">
+                            <i class="fa fa-bar-chart"></i> <span id="profitabilityGraphText">Graph</span>
+                        </button>
+                        <button onclick="exportSectionToPDF('profitability-section', 'redditivita', this)">
+                            <i class="fa-solid fa-file-pdf"></i> PDF
+                        </button>
+                    </div>
+                    <div id="profitability-table-container" style="overflow-x: auto;">
+                        <table id="profitability-table" class="data-table">
+                            <thead>
+                                <tr id="profitability-header-row">
+                                </tr>
+                            </thead>
+                            <tbody id="profitability-body">
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+
+        const API_URL = "https://feweb-tunnel.fe-web.eu";
+        let filterData = null;
+        let selectedAccounts = [];
+        let credentials = { username: '', token: '', language: '', filter: '' };
+        let accountsData = [];
+        let translations = {};
+        let availableLanguages = [];
+        let currencies = [];
+        let classificationFilter = [];
+        let domineData = null;
+        let portfolioColumns = [];
+        let profitabilityColumns = [];
+        let classificationMap = {};
+
+        // ========== NEW GRAPH FUNCTION ==========
+        function openGraphNewWindow(type) {
+            const u = credentials.username || localStorage.getItem('username');
+            const t = credentials.token || localStorage.getItem('token');
+            const l = credentials.language || localStorage.getItem('language') || 'it_IT';
+            // Get currency from text content or localStorage as fallback
+            let c = localStorage.getItem('currency') || 'EUR';
+            const currencyDisplay = document.getElementById('currencyDisplay');
+            if (currencyDisplay && currencyDisplay.textContent && currencyDisplay.textContent !== '-') {
+                // Try to extract currency code (e.g. from "🇮🇹 EUR")
+                const parts = currencyDisplay.textContent.split(' ');
+                c = parts.length > 1 ? parts[1] : parts[0];
+            }
+
+            if (!u || !t) {
+                showMessage("Sessione non valida per aprire il grafico.", 'error');
+                return;
+            }
+
+            const params = new URLSearchParams({
+                username: u,
+                token: t,
+                language: l,
+                currency: c
+            });
+
+            let filename = '';
+            let groupingValue = '';
+
+            if (type === 'portfolio') {
+                filename = 'dashboard-graph-portfolio.html';
+                const el = document.getElementById("grouping-select");
+                if (el) groupingValue = el.value;
+            } else if (type === 'profitability') {
+                filename = 'dashboard-graph-yield.html';
+                const el = document.getElementById("profitability-grouping-select");
+                if (el) groupingValue = el.value;
+            }
+
+            if (filename) {
+                // Remove any existing grouping param just in case
+                params.delete('grouping');
+                if (groupingValue) {
+                    params.append('grouping', groupingValue);
+                }
+
+                // Add selected accounts to filter
+                if (selectedAccounts && selectedAccounts.length > 0) {
+                    params.append('accounts', selectedAccounts.join(','));
+                }
+
+                window.open(`${filename}?${params.toString()}`, '_blank');
+            }
+        }
+        // ========================================
+        // ========== TRANSLATION SYSTEM ==========
+        async function loadLanguageManifest() {
+            try {
+                const response = await fetch('lang/manifest.json');
+                if (!response.ok) return [];
+                const manifest = await response.json();
+                if (manifest.classification && Array.isArray(manifest.classification)) classificationFilter = manifest.classification;
+                if (manifest.portfolio && Array.isArray(manifest.portfolio)) portfolioColumns = manifest.portfolio;
+                if (manifest.portfolio_yield && Array.isArray(manifest.portfolio_yield)) profitabilityColumns = manifest.portfolio_yield;
+
+                // Load domine.json
+                try {
+                    const domResponse = await fetch('lang/domine.json');
+                    if (domResponse.ok) {
+                        domineData = await domResponse.json();
+                    }
+                } catch (domErr) {
+                    console.error("Error loading domine.json:", domErr);
+                }
+
+                return manifest.languages || [];
+            } catch (error) {
+                console.error("Error loading manifest:", error);
+                return [];
+            }
+        }
+
+        async function loadLanguageFile(langCode) {
+            try {
+                const response = await fetch(`lang/${langCode}.json`);
+                if (!response.ok) return null;
+                const data = await response.json();
+                if (data['int.language.code'] && data['int.language.description'] && data['img.language.flag']) {
+                    return {
+                        code: data['int.language.code'],
+                        description: data['int.language.description'],
+                        flag: data['img.language.flag']
+                    };
+                }
+                return null;
+            } catch (error) {
+                console.error(`Error loading ${langCode}.json:`, error);
+                return null;
+            }
+        }
+
+        async function initializeLanguages() {
+            const langCodes = await loadLanguageManifest();
+            for (const langCode of langCodes) {
+                const langData = await loadLanguageFile(langCode);
+                if (langData) availableLanguages.push(langData);
+            }
+            availableLanguages.sort((a, b) => a.code.localeCompare(b.code));
+        }
+
+        async function loadCurrencies(lang) {
+            try {
+                const response = await fetch(`currency/${lang}.json`);
+                if (!response.ok) throw new Error(`Currency file not found currency/${lang}.json`);
+                currencies = await response.json();
+            } catch (error) {
+                console.error('❌ Error loading currencies:', error);
+                currencies = [];
+            }
+        }
+
+        async function loadTranslations(lang) {
+            try {
+                const response = await fetch(`lang/${lang}.json`);
+                if (!response.ok) throw new Error(`Translation file not found lang/${lang}.json`);
+                translations = await response.json();
+                await loadCurrencies(lang);
+            } catch (error) {
+                console.error('❌ Error loading translations:', error);
+            }
+        }
+
+        function getTranslation(key) {
+            return translations[key] || key;
+        }
+
+        function updatePageTranslations() {
+            const map = {
+                'dashboardTitle': 'int.wallet.assist',
+                'userLabel': 'int.user.label',
+                'filtersPeriodTitle': 'int.filter',
+                'reportsTitle': 'int.reports.title',
+                'dateStartLabel': 'int.date.start',
+                'dateEndLabel': 'int.date.end',
+                'headerDateStartLabel': 'int.date.start',
+                'headerDateEndLabel': 'int.date.end',
+                'portfolioLabel': 'int.portfolio',
+                'profitabilityLabel': 'int.profitability',
+                'profitabilityTableTitle': 'int.profitability',
+                'sessionInvalidTitle': 'int.session.invalid',
+                'sessionInvalidMsg': 'int.session.expired',
+                'backToLoginBtn': 'int.back.to.login',
+                'reportsLoading': 'int.loading.reports',
+                'logoutText': 'int.logout',
+                'selectAllText': 'int.selectall',
+                'deselectAllText': 'int.deselectall',
+                'profitabilityGraphText': 'int.graph',
+                'expandProfitabilityLabel': 'int.expand'
+            };
+            Object.keys(map).forEach(id => {
+                const el = document.getElementById(id);
+                if (!el) return;
+                const t = getTranslation(map[id]);
+                if (t !== map[id]) el.textContent = t;
+            });
+
+            const title = getTranslation('int.wallet.assist');
+            if (title !== 'int.wallet.assist') document.title = title;
+
+            const elUpdate = document.getElementById('updateText');
+            if (elUpdate) elUpdate.textContent = getTranslation('int.update') || 'Aggiorna';
+
+            const applyText = getTranslation('int.apply.filters');
+            if (applyText !== 'int.apply.filters') {
+                const b = document.getElementById('apply-filters');
+                if (b) b.textContent = applyText;
+                const h = document.getElementById('headerApplyText');
+                if (h) h.textContent = applyText;
+            }
+
+            const selectOpt = getTranslation('int.select.option');
+            if (selectOpt !== 'int.select.option') {
+                ['selectOption', 'selectOption2'].forEach(id => {
+                    const o = document.getElementById(id);
+                    if (o) o.textContent = selectOpt;
+                });
+            }
+        }
+
+        // ========== UTILITY FUNCTIONS ==========
+        function toggleCollapsible(header) {
+            const content = header.nextElementSibling;
+            const toggleBtn = header.querySelector('.toggle-btn');
+            if (content.classList.contains('active')) {
+                content.classList.remove('active');
+                toggleBtn.textContent = '+';
+            } else {
+                content.classList.add('active');
+                toggleBtn.textContent = '-';
+            }
+            // Show quick-filters bar only when filter section is collapsed
+            const quickFilters = document.getElementById('header-quick-filters');
+            if (quickFilters && header.closest('#filter-section')) {
+                quickFilters.style.display = content.classList.contains('active') ? 'none' : 'flex';
+            }
+        }
+
+        function showMessage(text, type = 'info') {
+            const msgDiv = document.getElementById('message');
+            msgDiv.className = 'message ' + type;
+            msgDiv.textContent = text;
+            if (type !== 'loading') {
+                setTimeout(() => { msgDiv.className = 'message'; }, 5000);
+            }
+        }
+
+        // ========== AUTHENTICATION ==========
+        function checkAuthentication() {
+            const qp = new URLSearchParams(window.location.search);
+            const username = qp.get('username') || localStorage.getItem("username");
+            const token = qp.get('token') || localStorage.getItem("token");
+            const language = qp.get('language') || localStorage.getItem("language") || 'it_IT';
+            const filter = localStorage.getItem("filter");
+            if (qp.get('currency') && !localStorage.getItem('currency')) localStorage.setItem('currency', qp.get('currency'));
+
+            credentials.username = username;
+            credentials.token = token;
+            credentials.language = language;
+            credentials.filter = filter;
+
+            if (!username || !token) {
+                document.getElementById('headerBar').style.display = 'none';
+                document.getElementById('mainContent').style.display = 'none';
+                document.getElementById('authCheck').style.display = 'block';
+                return false;
+            }
+
+            document.getElementById('usernameDisplay').textContent = username;
+            document.getElementById('headerBar').style.display = 'flex';
+            document.getElementById('authCheck').style.display = 'none';
+            document.getElementById('mainContent').style.display = 'block';
+            return true;
+        }
+
+        async function updateUserInfo() {
+            const f = (filterData && filterData.Filter) ? filterData.Filter : {};
+            const userLanguage = f.language || credentials.language || localStorage.getItem('language');
+            const userCurrency = f.currency || localStorage.getItem('currency');
+
+            if (userLanguage) {
+                if (availableLanguages.length === 0) await initializeLanguages();
+                const langData = availableLanguages.find(l => l.code === userLanguage);
+                if (langData) {
+                    document.getElementById('languageFlag').textContent = langData.flag;
+                    const langDescription = getTranslation('int.language.description');
+                    document.getElementById('languageDisplay').textContent = langDescription !== 'int.language.description' ?
+                        langDescription : userLanguage;
+                } else {
+                    document.getElementById('languageDisplay').textContent = userLanguage;
+                }
+            }
+
+            if (userCurrency) {
+                if (currencies.length === 0 || !currencies.find(c => c.currency === userCurrency)) await loadCurrencies(
+                    userLanguage || 'it_IT');
+                const currData = currencies.find(c => c.currency === userCurrency);
+                if (currData && currData['img.currency.flag']) {
+                    document.getElementById('currencyDisplay').textContent = `${currData['img.currency.flag']} ${userCurrency}`;
+                } else {
+                    document.getElementById('currencyDisplay').textContent = userCurrency;
+                }
+            }
+        }
+
+        function updateExpirationSubtitle() {
+            const subtitleElement = document.getElementById('expirationSubtitle');
+            if (!subtitleElement) return;
+
+            const f = (filterData && filterData.Filter) ? filterData.Filter : {};
+            const dateExpiration = f.date_expiration;
+
+            if (!dateExpiration) {
+                subtitleElement.style.display = 'none';
+                return;
+            }
+
+            let message = '';
+            if (dateExpiration === '9999-12-31') {
+                message = getTranslation('int.expiration.unlimited') || 'Utilizzo illimitato';
+            } else {
+                const expirationLabel = getTranslation('int.expiration') || 'Scadenza iscrizione';
+                message = `${expirationLabel}: ${dateExpiration}`;
+            }
+
+            const rolePrefix = getTranslation(`dom.guest:${f.role}`) || '';
+            subtitleElement.textContent = rolePrefix + (rolePrefix ? ' - ' : '') + message;
+            subtitleElement.style.display = 'block';
+        }
+
+        function updateDateEvaluationInfo() {
+            const el = document.getElementById('dateEvaluationInfo');
+            if (!el) return;
+            const f = (filterData && filterData.Filter) ? filterData.Filter : {};
+            const dateEval = f.date_evaluation;
+            if (!dateEval) { el.textContent = ''; return; }
+            const label = getTranslation('int.date_evaluation');
+            const displayLabel = (label && label !== 'int.date_evaluation') ? label : 'int.date_evaluation';
+            el.textContent = `${displayLabel}: ${dateEval}`;
+        }
+
+        function applyHeaderFilters() {
+            // Copy header quick-filter dates into the main inputs, then apply
+            const hds = document.getElementById('header-date-start');
+            const hde = document.getElementById('header-date-end');
+            if (hds) document.getElementById('date-start').value = hds.value;
+            if (hde) document.getElementById('date-end').value = hde.value;
+            applyFiltersAndSave();
+        }
+        // ========== FILTER & ACCOUNTS ==========
+        let accountsSortCol = 'description';
+        let accountsSortDir = 'asc';
+
+        async function loadAccounts() {
+            const payload = {
+                username: credentials.username || "",
+                token: credentials.token || "",
+                language: credentials.language || "",
+                account: ""
+            };
+
+            const response = await fetch(`${API_URL}/getaccounts`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(payload)
+            });
+
+            if (!response.ok) throw new Error('Errore caricamento accounts');
+
+            const data = await response.json();
+            accountsData = [];
+            const blocks = Array.isArray(data.accounts) ? data.accounts : [];
+            blocks.forEach(block => {
+                if (block && typeof block === 'object') {
+                    Object.values(block).forEach(acc => {
+                        if (acc && acc.id_account) {
+                            accountsData.push({
+                                id_account: String(acc.id_account).trim(),
+                                account_type: acc.account_type || '',
+                                account_sector: acc.account_sector || '',
+                                account_level: acc.account_level || '',
+                                account_level_yield: acc.account_level_yield || '',
+                                date_accession: acc.date_accession || ''
+                            });
+                        }
+                    });
+                }
+            });
+        }
+
+        async function _afterFilterLoaded_mergeAccounts() {
+            await loadAccounts();
+            const selectedMap = {};
+            const fAccountList = (filterData && (filterData.Account && filterData.Account.list)) ? filterData.Account.list :
+                (filterData && filterData.Filter && filterData.Filter.accounts ? filterData.Filter.accounts : null);
+
+            if (Array.isArray(fAccountList)) {
+                fAccountList.forEach(a => {
+                    if (a && a.id_account) {
+                        const isSelected = a.selected === true || a.selected === 'True' || a.selected === 'true';
+                        selectedMap[String(a.id_account).trim()] = isSelected;
+                    }
+                });
+            }
+
+            if ((!accountsData || accountsData.length === 0) && Array.isArray(fAccountList) && fAccountList.length > 0) {
+                accountsData = fAccountList.map(a => ({
+                    id_account: String(a.id_account || a.id || '').trim(),
+                    account_type: a.account_type || a.type || '',
+                    account_sector: a.account_sector || a.sector || '',
+                    account_level: a.account_level || '',
+                    account_level_yield: a.account_level_yield || a.account_level || '',
+                    description: a.description_account || a.description || '',
+                    raw: a
+                }));
+            }
+
+            accountsData.forEach(a => {
+                const id = String(a.id_account || '').trim();
+                a.selected = !!selectedMap[id];
+            });
+
+            if (Array.isArray(filterData?.Account?.list)) {
+                filterData.Account.list.forEach(fdItem => {
+                    const found = accountsData.find(ad => ad.id_account === String(fdItem.id_account).trim());
+                    if (found) {
+                        found.selected = !!fdItem.selected || !!found.selected;
+                    } else {
+                        accountsData.push({
+                            id_account: String(fdItem.id_account || '').trim(),
+                            account_type: fdItem.account_type || '',
+                            account_sector: fdItem.account_sector || '',
+                            account_level: fdItem.account_level || '',
+                            account_level_yield: fdItem.account_level_yield || fdItem.account_level || '',
+                            description: fdItem.description_account || fdItem.description || '',
+                            selected: !!fdItem.selected,
+                            raw: fdItem
+                        });
+                    }
+                });
+            }
+            selectedAccounts = accountsData.filter(a => a.selected).map(a => a.id_account);
+        }
+
+        async function renderReportsList_patched() {
+            const container = document.getElementById('reports-list');
+            container.innerHTML = '';
+
+            let accountsList = Array.isArray(accountsData) ? accountsData.map(a => ({
+                id_account: a.id_account,
+                account_type: a.account_type,
+                account_sector: a.account_sector || (a.raw && a.raw.account_sector) || '',
+                account_level: a.account_level || (a.raw && a.raw.account_level) || '',
+                account_level_yield: a.account_level_yield || (a.raw && a.raw.account_level_yield) || a.account_level || (
+                    a.raw && a.raw.account_level) || '',
+                date_accession: a.date_accession || (a.raw && a.raw.date_accession) || '',
+                description: a.description || (a.raw && (a.raw.description_account || a.raw.description)) || '',
+                selected: !!a.selected
+            })) : [];
+
+            if ((!accountsList || accountsList.length === 0) && filterData) {
+                const fallback = (filterData.Account && filterData.Account.list) ? filterData.Account.list : (filterData
+                    .Filter && filterData.Filter.accounts ? filterData.Filter.accounts : []);
+                if (Array.isArray(fallback)) {
+                    accountsList = fallback.map(a => ({
+                        id_account: a.id_account || a.id || '',
+                        account_type: a.account_type || '',
+                        account_sector: a.account_sector || a.sector || '',
+                        account_level: a.account_level || '',
+                        account_level_yield: a.account_level_yield || a.account_level || '',
+                        date_accession: a.date_accession || a.accession || '',
+                        description: a.description_account || a.description || '',
+                        selected: !!a.selected
+                    }));
+                }
+            }
+
+            if (!Array.isArray(accountsList) || accountsList.length === 0) {
+                container.innerHTML =
+                    `<p style="color:#999;">${getTranslation('int.error.loading.account') || 'Nessun rapporto trovato'}</p>`;
+                const filterSection = document.getElementById('filter-section');
+                if (filterSection) {
+                    const content = filterSection.querySelector('.collapsible-content');
+                    if (content) {
+                        content.classList.add('active');
+                        content.style.display = 'block';
+                    }
+                    const toggleBtn = filterSection.querySelector('.toggle-btn');
+                    if (toggleBtn) toggleBtn.textContent = '-';
+                }
+                const createBtn = document.getElementById('createAccountBtn');
+                if (createBtn) {
+                    createBtn.style.animation = 'pulse-highlight 1.5s infinite';
+                    createBtn.style.border = '2px solid var(--neon-cyan)';
+                    createBtn.style.boxShadow = '0 0 15px var(--neon-cyan)';
+                    setTimeout(() => { createBtn.scrollIntoView({ behavior: 'smooth', block: 'center' }); }, 500);
+                }
+                return;
+            }
+
+            selectedAccounts = accountsList.filter(a => a.selected).map(a => a.id_account);
+
+            // Apply sorting
+            accountsList.sort((a, b) => {
+                let valA, valB;
+                if (accountsSortCol === 'id_account') {
+                    valA = String(a.id_account || '').toLowerCase();
+                    valB = String(b.id_account || '').toLowerCase();
+                } else if (accountsSortCol === 'account_sector') {
+                    const sectorKeyA = 'dom.account_sector:' + (a.account_sector || '');
+                    const sectorKeyB = 'dom.account_sector:' + (b.account_sector || '');
+                    valA = (getTranslation(sectorKeyA) || a.account_sector || '').toLowerCase();
+                    valB = (getTranslation(sectorKeyB) || b.account_sector || '').toLowerCase();
+                } else {
+                    valA = String(a.description || '').toLowerCase();
+                    valB = String(b.description || '').toLowerCase();
+                }
+
+                if (valA < valB) return accountsSortDir === 'asc' ? -1 : 1;
+                if (valA > valB) return accountsSortDir === 'asc' ? 1 : -1;
+                return 0;
+            });
+
+            const table = document.createElement('table');
+            table.style.cssText = 'width: 100%; border-collapse: collapse; color: var(--text-color);';
+
+            const thead = document.createElement('thead');
+            const headerRow = document.createElement('tr');
+            headerRow.style.cssText = 'background: rgba(0, 0, 0, 0.05); border-bottom: 2px solid var(--border-color);';
+
+            const th1 = document.createElement('th');
+            th1.style.cssText = 'padding: 8px; text-align: left; width: 30px;';
+            th1.innerHTML = '<input type="checkbox" id="select-all-accounts" style="cursor: pointer;" />';
+            headerRow.appendChild(th1);
+
+            const th2 = document.createElement('th');
+            th2.style.cssText = 'padding: 8px; text-align: left; cursor: pointer; user-select: none;';
+            th2.innerHTML =
+                `${getTranslation('int.account.code') || 'Codice'} ${accountsSortCol === 'id_account' ? (accountsSortDir === 'asc' ? '↑' : '↓') : ''}`;
+            th2.onclick = () => {
+                if (accountsSortCol === 'id_account') accountsSortDir = accountsSortDir === 'asc' ? 'desc' : 'asc';
+                else {
+                    accountsSortCol = 'id_account';
+                    accountsSortDir = 'asc';
+                }
+                renderReportsList_patched();
+            };
+            headerRow.appendChild(th2);
+
+            const th3 = document.createElement('th');
+            th3.style.cssText = 'padding: 8px; text-align: left; cursor: pointer; user-select: none;';
+            th3.innerHTML =
+                `${getTranslation('int.account.account_sector') || 'Settore'} ${accountsSortCol === 'account_sector' ? (accountsSortDir === 'asc' ? '↑' : '↓') : ''}`;
+            th3.onclick = () => {
+                if (accountsSortCol === 'account_sector') accountsSortDir = accountsSortDir === 'asc' ? 'desc' : 'asc';
+                else {
+                    accountsSortCol = 'account_sector';
+                    accountsSortDir = 'asc';
+                }
+                renderReportsList_patched();
+            };
+            headerRow.appendChild(th3);
+
+            const th4 = document.createElement('th');
+            th4.style.cssText = 'padding: 8px; text-align: left;';
+            th4.textContent = getTranslation('int.account.date_opening') || 'Data apertura';
+            headerRow.appendChild(th4);
+
+
+            thead.appendChild(headerRow);
+            table.appendChild(thead);
+            const tbody = document.createElement('tbody');
+
+            accountsList.forEach((item, index) => {
+                const tr = document.createElement('tr');
+                // Applica sfondo alternato per l'elenco rapporti
+                tr.style.cssText =
+                    `border-bottom: 1px solid #eee; ${index % 2 === 0 ? 'background: #fcfcfc;' : 'background: #f9f9f9;'}`;
+
+                const td1 = document.createElement('td');
+                td1.style.cssText = 'padding: 8px; text-align: center;';
+                const checkbox = document.createElement('input');
+                checkbox.type = 'checkbox';
+                checkbox.id = "account-" + String(item.id_account);
+                checkbox.checked = selectedAccounts.includes(String(item.id_account));
+                checkbox.style.cursor = 'pointer';
+                checkbox.addEventListener('change', () => {
+                    if (checkbox.checked) {
+                        if (!selectedAccounts.includes(item.id_account)) selectedAccounts.push(item.id_account);
+                    } else {
+                        const idx = selectedAccounts.indexOf(item.id_account);
+                        if (idx > -1) selectedAccounts.splice(idx, 1);
+                    }
+                    const raw = accountsData.find(a => a.id_account === item.id_account);
+                    if (raw) raw.selected = checkbox.checked;
+                    updateSelectAllCheckbox();
+                    filterAndRenderTables();
+                });
+                td1.appendChild(checkbox);
+                tr.appendChild(td1);
+
+                const td2 = document.createElement('td');
+                td2.style.cssText = 'padding: 8px;';
+                td2.textContent = item.id_account || 'N/A';
+                tr.appendChild(td2);
+
+                const td3 = document.createElement('td');
+                td3.style.cssText = 'padding: 8px;';
+                const sectorKey = 'dom.account_sector:' + (item.account_sector || '');
+                td3.textContent = getTranslation(sectorKey) || item.account_sector || item.description || '';
+                tr.appendChild(td3);
+
+                const td4 = document.createElement('td');
+                td4.style.cssText = 'padding: 8px;';
+                td4.textContent = (item.date_accession && item.date_accession.length >= 10) ? item.date_accession.substring(0,
+                    10) : (item.date_accession || '');
+                tr.appendChild(td4);
+
+
+                tbody.appendChild(tr);
+            });
+
+            table.appendChild(tbody);
+            container.appendChild(table);
+
+            const summary = document.createElement('p');
+            summary.style.marginTop = '15px';
+            summary.style.color = '#555';
+            summary.style.fontSize = '13px';
+            summary.innerHTML =
+                `<strong>${accountsList.length}</strong> ${getTranslation('int.reports.available') || 'rapporti disponibili'}`;
+            container.appendChild(summary);
+
+            const selectAllCheckbox = document.getElementById('select-all-accounts');
+            if (selectAllCheckbox) {
+                updateSelectAllCheckbox();
+                selectAllCheckbox.addEventListener('change', () => {
+                    if (selectAllCheckbox.checked) selectAllReports();
+                    else deselectAllReports();
+                });
+            }
+        }
+
+        async function loadFilter() {
+            try {
+                const payload = {
+                    username: credentials.username || "",
+                    token: credentials.token || "",
+                    language: credentials.language || "",
+                    filter: credentials.filter || "",
+                    code: ""
+                };
+
+                const response = await fetch(`${API_URL}/getfilter`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(payload)
+                });
+
+                if (!response.ok) {
+                    if (response.status === 401 || response.status === 403) {
+                        showMessage(getTranslation('int.session.expired') || 'Sessione scaduta.', 'error');
+                        setTimeout(redirectToLogin, 2000);
+                        return;
+                    }
+                    throw new Error('HTTP ' + response.status);
+                }
+
+                const data = await response.json();
+                console.log('loadFilter - RAW DATA:', data);
+
+                let loaded = null;
+
+                // Caso 1: Dati standard { Filter: ..., Account: ... }
+                if (data && data.Filter) {
+                    console.log('loadFilter - MATCH Caso 1: data.Filter found');
+                    loaded = data;
+                }
+                // Caso 2: Dati in sotto-chiave 'filter' (oggetto o stringa)
+                else if (data && data.filter) {
+                    console.log('loadFilter - MATCH Caso 2: data.filter found, type:', typeof data.filter);
+                    if (typeof data.filter === 'string') {
+                        try {
+                            const parsed = JSON.parse(data.filter);
+                            console.log('loadFilter - parsed data.filter string:', parsed);
+                            if (parsed.Filter) loaded = parsed;
+                            else loaded = { Filter: parsed };
+                        } catch (e) {
+                            console.error('loadFilter - Errore parsing data.filter string', e);
+                            loaded = data;
+                        }
+                    } else if (data.filter.Filter) {
+                        loaded = data.filter;
+                    } else {
+                        loaded = data.filter;
+                    }
+                }
+                // Caso 3: Dati in sotto-chiave 'data'
+                else if (data.status === 'ok' && data.data) {
+                    console.log('loadFilter - MATCH Caso 3: data.status ok and data.data found');
+                    loaded = data.data;
+                } else {
+                    console.log('loadFilter - MATCH Caso Default: using data as is');
+                    loaded = data;
+                }
+
+                console.log('loadFilter - LOADED object BEFORE validation:', loaded);
+
+                // Verifica finale e inizializzazione default se vuoto
+                if (!loaded || typeof loaded !== 'object') {
+                    console.warn('loadFilter - loaded is null or not an object, initializing default');
+                    loaded = { Filter: {}, Account: { list: [] } };
+                }
+
+                if (!loaded.Filter) {
+                    console.log('loadFilter - loaded.Filter missing, initializing empty');
+                    loaded.Filter = {};
+                }
+                if (!loaded.Account) {
+                    console.log('loadFilter - loaded.Account missing, initializing empty');
+                    loaded.Account = { list: [] };
+                }
+
+                console.log('loadFilter - FINAL normalized object:', loaded);
+                filterData = loaded;
+                await _afterFilterLoaded_mergeAccounts();
+                syncSelectedAccountsFromFilter();
+                populateFilterUI();
+                renderReportsList_patched();
+                filterAndRenderTables();
+                await updateUserInfo();
+                updateExpirationSubtitle();
+                updateDateEvaluationInfo();
+                //showMessage(getTranslation('int.filters.loaded') || 'Filtri e account caricati', 'success');
+            } catch (error) {
+                console.error('Errore loadFilter', error);
+                showMessage((getTranslation('int.error.loading.filters') || 'Errore nel caricamento dei filtri'), 'error');
+            }
+        }
+
+        function syncSelectedAccountsFromFilter() {
+            selectedAccounts = [];
+            // Cerca in Account.list (formato FE_FilterManager) o Filter.accounts (vecchio formato)
+            const accountsFilter = filterData?.Account?.list || filterData?.Filter?.accounts || filterData?.Filter?.list;
+            if (!Array.isArray(accountsFilter)) return;
+
+            accountsFilter.forEach(a => {
+                const isSelected = a.selected === true || a.selected === 'True' || a.selected === 'true';
+                if (isSelected) {
+                    selectedAccounts.push(String(a.id_account).trim());
+                }
+            });
+        }
+
+        function populateFilterUI() {
+            const f = filterData.Filter || {};
+            console.log('populateFilterUI - current Filter:', f);
+
+            // Calcola i default di data
+            const today = new Date();
+            const defaultDateEnd = today.toISOString().substring(0, 10);
+            const defaultDateStart = today.getFullYear() + '-01-01';
+
+            // Imposta date con fallback ai default
+            document.getElementById('date-start').value = f.date_start || defaultDateStart;
+            document.getElementById('date-end').value = f.date_end || defaultDateEnd;
+            // Sync header quick-filters date inputs
+            const hds = document.getElementById('header-date-start');
+            const hde = document.getElementById('header-date-end');
+            if (hds) hds.value = f.date_start || defaultDateStart;
+            if (hde) hde.value = f.date_end || defaultDateEnd;
+
+            // Popola il dropdown del portafoglio usando domine.json (level_portfolio)
+            const portfolioSelect = document.getElementById('portfolio');
+            portfolioSelect.innerHTML =
+                `<option value="">${getTranslation('int.select.option') || '-- seleziona --'}</option>`;
+
+            const portfolioOptions = [];
+            console.log('populateFilterUI - domineData state:', domineData);
+            if (domineData && Array.isArray(domineData.level_portfolio)) {
+                console.log('populateFilterUI - using domineData.level_portfolio');
+                domineData.level_portfolio.forEach(key => {
+                    const suffix = key.split(':').pop();
+                    const desc = getTranslation(key);
+                    console.log(`populateFilterUI - Adding portfolio option: ${suffix} (${desc})`);
+                    portfolioOptions.push({ value: suffix, description: desc || suffix });
+                });
+            } else {
+                console.warn('populateFilterUI - domineData.level_portfolio missing, using fallback (translations)');
+                // Fallback se domine.json non è caricato correttamente
+                Object.keys(translations).forEach(key => {
+                    if (key.startsWith('dom.account_level_portfolio:')) {
+                        const suffix = key.split(':')[1];
+                        portfolioOptions.push({ value: suffix, description: translations[key] });
+                    }
+                });
+            }
+
+            // Ordina le opzioni per il suffisso
+            portfolioOptions.sort((a, b) => a.value.localeCompare(b.value));
+
+            // Aggiungi le opzioni al dropdown
+            portfolioOptions.forEach(option => {
+                const opt = document.createElement('option');
+                opt.value = option.value;
+                opt.textContent = option.description;
+
+                // Controlla se questa opzione è già selezionata come default
+                if (Array.isArray(f.portfolio)) {
+                    const found = f.portfolio.find(p => p.value === option.value);
+                    if (found && (found.selected === true || found.selected === 'True' || found.selected === 'true')) {
+                        opt.selected = true;
+                    }
+                }
+
+                portfolioSelect.appendChild(opt);
+            });
+
+            // Se nessuna opzione è selezionata, usa PMP come default
+            if (!portfolioSelect.value) {
+                const pmpOpt = Array.from(portfolioSelect.options).find(o => o.value === 'PMP');
+                if (pmpOpt) pmpOpt.selected = true;
+            }
+
+            // Popola il dropdown della redditività usando domine.json (level_yield)
+            const profitabilitySelect = document.getElementById('profitability');
+            profitabilitySelect.innerHTML =
+                `<option value="">${getTranslation('int.select.option') || '-- seleziona --'}</option>`;
+
+            const yieldOptions = [];
+            if (domineData && Array.isArray(domineData.level_yield)) {
+                console.log('populateFilterUI - using domineData.level_yield');
+                domineData.level_yield.forEach(key => {
+                    const suffix = key.split(':').pop();
+                    const desc = getTranslation(key);
+                    console.log(`populateFilterUI - Adding yield option: ${suffix} (${desc})`);
+                    yieldOptions.push({ value: suffix, description: desc || suffix });
+                });
+            } else {
+                console.warn('populateFilterUI - domineData.level_yield missing, using fallback (translations)');
+                // Fallback se domine.json non è caricato correttamente
+                Object.keys(translations).forEach(key => {
+                    if (key.startsWith('dom.account_level_yield:')) {
+                        const suffix = key.split(':')[1];
+                        yieldOptions.push({ value: suffix, description: translations[key] });
+                    }
+                });
+            }
+
+            // Ordina le opzioni per il suffisso
+            yieldOptions.sort((a, b) => a.value.localeCompare(b.value));
+
+            // Aggiungi le opzioni al dropdown
+            yieldOptions.forEach(option => {
+                const opt = document.createElement('option');
+                opt.value = option.value;
+                opt.textContent = option.description;
+
+                // Controlla se questa opzione è già selezionata come default
+                if (Array.isArray(f.yield)) {
+                    const found = f.yield.find(y => y.value === option.value);
+                    if (found && (found.selected === true || found.selected === 'True' || found.selected === 'true')) {
+                        opt.selected = true;
+                    }
+                }
+
+                profitabilitySelect.appendChild(opt);
+            });
+
+            // Se nessuna opzione è selezionata, usa EMVL come default
+            if (!profitabilitySelect.value) {
+                const emvlOpt = Array.from(profitabilitySelect.options).find(o => o.value === 'EMVL');
+                if (emvlOpt) emvlOpt.selected = true;
+            }
+        }
+
+        function updateSelectAllCheckbox() {
+            const selectAllCheckbox = document.getElementById('select-all-accounts');
+            if (!selectAllCheckbox || !filterData?.Account?.list) return;
+            const allSelected = filterData.Account.list.every(item => item.selected);
+            const noneSelected = filterData.Account.list.every(item => !item.selected);
+            selectAllCheckbox.checked = allSelected;
+            selectAllCheckbox.indeterminate = !allSelected && !noneSelected;
+        }
+
+        function isAccountSelected(accountId) {
+            if (!accountId && accountId !== 0) return false;
+            const normId = String(accountId).trim();
+            const normalizeAccountId = (id) => {
+                const str = String(id).trim();
+                if (/^\d+$/.test(str)) return String(parseInt(str, 10));
+                const match = str.match(/^(0*)(\d+)(.*)$/);
+                if (match) return String(parseInt(match[2], 10)) + match[3];
+                return str;
+            };
+            const normalizedId = normalizeAccountId(normId);
+            return selectedAccounts.some(acc => normalizeAccountId(acc) === normalizedId);
+        }
+
+        function selectAllReports() {
+            selectedAccounts = accountsData.map(a => String(a.id_account));
+            accountsData.forEach(a => a.selected = true);
+            if (filterData && filterData.Account && Array.isArray(filterData.Account.list)) {
+                filterData.Account.list.forEach(item => item.selected = true);
+            }
+            renderReportsList_patched();
+            filterAndRenderTables();
+        }
+
+        function deselectAllReports() {
+            selectedAccounts = [];
+            accountsData.forEach(a => a.selected = false);
+            if (filterData && filterData.Account && Array.isArray(filterData.Account.list)) {
+                filterData.Account.list.forEach(item => item.selected = false);
+            }
+            renderReportsList_patched();
+            filterAndRenderTables();
+        }
+
+
+        function filterAndRenderTables() {
+            renderProfitabilityTable();
+        }
+
+        // ========== APPLY FILTERS ==========
+        async function applyFiltersAndSave() {
+            try {
+                if (!filterData) {
+                    showMessage(getTranslation('int.error.no.filter.data') || 'Dati filtro non disponibili', 'error');
+                    return;
+                }
+
+                const dateStart = document.getElementById('date-start').value;
+                const dateEnd = document.getElementById('date-end').value;
+                const portfolioSelect = document.getElementById('portfolio');
+                const profitabilitySelect = document.getElementById('profitability');
+
+                // Calcola i default di data
+                const today = new Date();
+                const defaultDateEnd = today.toISOString().substring(0, 10);
+                const defaultDateStart = today.getFullYear() + '-01-01';
+
+                // Aggiorna il filtro con i valori correnti
+                if (!filterData.Filter) filterData.Filter = {};
+
+                filterData.Filter.date_start = dateStart || filterData.Filter.date_start || defaultDateStart;
+                filterData.Filter.date_end = dateEnd || filterData.Filter.date_end || defaultDateEnd;
+
+                // Usa l'username dalle credenziali
+                filterData.Filter.username = credentials.username || '';
+                filterData.Filter.language = credentials.language || localStorage.getItem('language') || 'it_IT';
+
+                // Ottieni la valuta
+                let currencyValue = localStorage.getItem('currency') || 'EUR';
+                const currencyDisplay = document.getElementById('currencyDisplay');
+                if (currencyDisplay && currencyDisplay.textContent && currencyDisplay.textContent !== '-') {
+                    const parts = currencyDisplay.textContent.split(' ');
+                    currencyValue = parts.length > 1 ? parts[1] : parts[0];
+                }
+                filterData.Filter.currency = currencyValue;
+
+                // Mantieni role se esiste
+                if (!filterData.Filter.role) {
+                    filterData.Filter.role = filterData.Filter.role || 'admin';
+                }
+
+                // MODIFICA CHIAVE 1: Portfolio - mantieni solo selected: true
+                const portfolioValue = portfolioSelect.value || 'PMP';
+                const portfolioArray = [];
+
+                if (portfolioValue) {
+                    // Aggiungi solo l'elemento selezionato
+                    portfolioArray.push({
+                        "value": portfolioValue,
+                        "selected": true
+                    });
+                }
+                filterData.Filter.portfolio = portfolioArray;
+
+                // MODIFICA CHIAVE 2: Yield - mantieni solo selected: true
+                const profitabilityValue = profitabilitySelect.value || 'EMVL';
+                const yieldArray = [];
+
+                if (profitabilityValue) {
+                    // Aggiungi solo l'elemento selezionato
+                    yieldArray.push({
+                        "value": profitabilityValue,
+                        "selected": true
+                    });
+                }
+                filterData.Filter.yield = yieldArray;
+
+                // MODIFICA CHIAVE 3: Crea una versione pulita della lista account SENZA type_account e description_account
+                if (!filterData.Account) filterData.Account = {};
+
+                // Pulisci la lista degli account - mantieni solo id_account e selected
+                const cleanedAccountList = [];
+
+                // Usa gli account da accountsData che hanno lo stato selezionato aggiornato
+                accountsData.forEach(acc => {
+                    if (acc && acc.id_account) {
+                        cleanedAccountList.push({
+                            id_account: acc.id_account,
+                            selected: acc.selected || false
+                        });
+                    }
+                });
+
+                // Se non ci sono account in accountsData, usa quelli dal filterData originale
+                if (cleanedAccountList.length === 0 && Array.isArray(filterData.Account.list)) {
+                    filterData.Account.list.forEach(account => {
+                        if (account && account.id_account) {
+                            cleanedAccountList.push({
+                                id_account: account.id_account,
+                                selected: isAccountSelected(account.id_account)
+                            });
+                        }
+                    });
+                }
+
+                // Assegna la lista pulita
+                filterData.Account.list = cleanedAccountList;
+
+                // Aggiungi data richiesta
+                const now = new Date();
+                const dateRequest = now.getFullYear() + '-' +
+                    String(now.getMonth() + 1).padStart(2, '0') + '-' +
+                    String(now.getDate()).padStart(2, '0') + ' ' +
+                    String(now.getHours()).padStart(2, '0') + ':' +
+                    String(now.getMinutes()).padStart(2, '0') + ':' +
+                    String(now.getSeconds()).padStart(2, '0');
+                filterData.date_request = dateRequest;
+
+                // Mantieni il campo Name
+                if (!filterData.Name) {
+                    filterData.Name = {
+                        filter: "Default"
+                    };
+                }
+
+                // DEBUG: Log del filtro che viene inviato
+                console.log('applyFiltersAndSave - Filtro aggiornato:', {
+                    Filter: filterData.Filter,
+                    Account: {
+                        list: filterData.Account.list,
+                        count: filterData.Account.list.length
+                    },
+                    Name: filterData.Name
+                });
+
+                // Verifica che la struttura sia corretta
+                console.log('Verifica struttura filtro:');
+                console.log('- Portfolio items:', filterData.Filter.portfolio ? filterData.Filter.portfolio.length : 0);
+                if (filterData.Filter.portfolio && filterData.Filter.portfolio.length > 0) {
+                    console.log('- Primo portfolio item:', filterData.Filter.portfolio[0]);
+                }
+                console.log('- Yield items:', filterData.Filter.yield ? filterData.Filter.yield.length : 0);
+                if (filterData.Filter.yield && filterData.Filter.yield.length > 0) {
+                    console.log('- Primo yield item:', filterData.Filter.yield[0]);
+                }
+                console.log('- Account list items:', filterData.Account.list ? filterData.Account.list.length : 0);
+                if (filterData.Account.list && filterData.Account.list.length > 0) {
+                    console.log('- Primo account item:', filterData.Account.list[0]);
+                }
+
+                //showMessage(getTranslation('int.sending.filters') || 'Invio filtri al server...', 'loading');
+
+                // Converti filterData in stringa JSON
+                const filterDataString = JSON.stringify(filterData);
+                console.log('Filter JSON completo:', filterDataString);
+
+                // Crea payload con filter come stringa
+                const payload = {
+                    username: credentials.username || "",
+                    token: credentials.token || "",
+                    language: credentials.language || "",
+                    filter: filterDataString, // Stringa JSON
+                    code: ""
+                };
+
+                console.log('Invio a:', `${API_URL}/putfilter`);
+
+                // Usa AbortController per timeout
+                const controller = new AbortController();
+                const timeoutId = setTimeout(() => controller.abort(), 15000);
+
+                try {
+                    const response = await fetch(`${API_URL}/putfilter`, {
+                        method: 'POST',
+                        headers: {
+                            'Content-Type': 'application/json',
+                            'Accept': 'application/json'
+                        },
+                        body: JSON.stringify(payload),
+                        signal: controller.signal
+                    });
+
+                    clearTimeout(timeoutId);
+
+                    console.log('Risposta status:', response.status, response.statusText);
+
+                    if (!response.ok) {
+                        let errorMsg = `HTTP ${response.status}`;
+                        try {
+                            const errorText = await response.text();
+                            if (errorText) {
+                                console.log('Testo errore completo:', errorText);
+                                errorMsg += ': ' + errorText;
+
+                                // Mostra messaggio più dettagliato per errori 422
+                                if (response.status === 422) {
+                                    try {
+                                        const errorJson = JSON.parse(errorText);
+                                        if (errorJson.detail) {
+                                            console.error('Dettaglio errore 422:', errorJson.detail);
+                                        }
+                                    } catch (e) { }
+                                }
+                            }
+                        } catch (e) {
+                            console.error('Errore parsing risposta:', e);
+                        }
+                        throw new Error(errorMsg);
+                    }
+
+                    const responseData = await response.json();
+                    console.log('Risposta JSON:', responseData);
+
+                    if (responseData.status === 'ok') {
+                        //showMessage(getTranslation('int.filters.updated') || 'Filtri aggiornati con successo', 'success');
+
+                        // Salva localmente per backup
+                        localStorage.setItem('lastFilter', filterDataString);
+
+                        // Riferimenti a entrambi i pulsanti
+                        const applyBtn = document.getElementById('apply-filters');
+                        const headerApplyBtn = document.getElementById('header-apply-btn');
+                        const inProgressLabel = getTranslation('int.inprogress') || 'In elaborazione...';
+                        const originalLabel = applyBtn ? applyBtn.textContent : (getTranslation('int.apply.filters') ||
+                            'Applica Filtri');
+
+                        function setApplyBtnState(state) {
+                            if (state === 'inprogress') {
+                                if (applyBtn) {
+                                    applyBtn.setAttribute('style',
+                                        'flex: 1; background: #fff !important; color: #000 !important; border: 2px solid #000 !important;'
+                                    );
+                                    applyBtn.textContent = inProgressLabel;
+                                }
+                                if (headerApplyBtn) {
+                                    headerApplyBtn.setAttribute('style',
+                                        'padding:4px 14px; margin:0; font-size:12px; line-height:1.4; background: #fff !important; color: #000 !important; border: 2px solid #000 !important;'
+                                    );
+                                    headerApplyBtn.innerHTML =
+                                        `<i class="fa fa-spinner fa-spin"></i> <span id="headerApplyText">${inProgressLabel}</span>`;
+                                }
+                            } else if (state === 'done') {
+                                if (applyBtn) {
+                                    applyBtn.setAttribute('style',
+                                        'flex: 1; background: #28a745 !important; color: #fff !important; border: 2px solid #28a745 !important;'
+                                    );
+                                }
+                                if (headerApplyBtn) {
+                                    headerApplyBtn.setAttribute('style',
+                                        'padding:4px 14px; margin:0; font-size:12px; line-height:1.4; background: #28a745 !important; color: #fff !important; border: 2px solid #28a745 !important;'
+                                    );
+                                    headerApplyBtn.innerHTML =
+                                        `<i class="fa fa-check"></i> <span id="headerApplyText">${inProgressLabel}</span>`;
+                                }
+                            } else { // 'default'
+                                if (applyBtn) {
+                                    applyBtn.setAttribute('style',
+                                        'flex: 1; background: #000 !important; color: #fff !important; border: 1px solid #000 !important;'
+                                    );
+                                    applyBtn.textContent = originalLabel || getTranslation('int.apply.filters') ||
+                                        'Applica Filtri';
+                                }
+                                if (headerApplyBtn) {
+                                    const applyLabel = getTranslation('int.apply.filters') || 'Applica';
+                                    headerApplyBtn.setAttribute('style',
+                                        'padding:4px 14px; margin:0; font-size:12px; line-height:1.4;');
+                                    headerApplyBtn.innerHTML =
+                                        `<i class="fa fa-check"></i> <span id="headerApplyText">${applyLabel}</span>`;
+                                }
+                            }
+                        }
+
+                        // Stato: in elaborazione
+                        setApplyBtnState('inprogress');
+                        console.log('Buttons changed to WHITE - in progress');
+
+                        // Avvia connessione WebSocket per monitorare lo stato del filtro
+                        const wsProtocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
+                        const wsUrl =
+                            `${wsProtocol}//feweb-tunnel.fe-web.eu/ws/filterstatus/${credentials.username}`;
+                        console.log('WebSocket connecting to:', wsUrl);
+
+                        let ws;
+                        try {
+                            ws = new WebSocket(wsUrl);
+                        } catch (wsError) {
+                            console.error('WebSocket creation error:', wsError);
+                            return;
+                        }
+
+                        ws.onopen = () => {
+                            console.log('WebSocket connected, sending date_request:', dateRequest);
+                            ws.send(JSON.stringify({ date_request: dateRequest }));
+                        };
+
+
+                        ws.onmessage = (event) => {
+                            try {
+                                const data = JSON.parse(event.data);
+                                console.log('WebSocket message received:', data);
+
+                                if (data.ready === true) {
+                                    // Stato: completato (verde)
+                                    console.log('Changing buttons to GREEN');
+                                    setApplyBtnState('done');
+                                    //showMessage(getTranslation('int.evaluation.complete') || 'Elaborazione completata!', 'success');
+
+                                    // Dopo 3 secondi, ripristina i pulsanti e aggiorna i dati
+                                    setTimeout(() => {
+                                        console.log('Restoring buttons to DEFAULT');
+                                        setApplyBtnState('default');
+                                        // Ricarica i dati della dashboard
+                                        loadFilter();
+                                        loadProfitability();
+                                    }, 3000);
+
+                                } else if (data.error) {
+                                    console.error('WebSocket error:', data.error);
+                                    setApplyBtnState('default');
+                                }
+                            } catch (e) {
+                                console.error('Error parsing WebSocket message:', e);
+                            }
+                        };
+
+                        ws.onerror = (error) => {
+                            console.error('WebSocket error:', error);
+                            setApplyBtnState('default');
+                        };
+
+                        ws.onclose = () => {
+                            console.log('WebSocket connection closed');
+                        };
+
+                    } else {
+                        throw new Error(responseData.message || 'Errore dal server');
+                    }
+
+
+                } catch (fetchError) {
+                    clearTimeout(timeoutId);
+
+                    if (fetchError.name === 'AbortError') {
+                        throw new Error('Timeout: Il server non ha risposto entro 15 secondi');
+                    } else if (fetchError.name === 'TypeError' && fetchError.message.includes('fetch')) {
+                        throw new Error('Errore di connessione: Impossibile raggiungere il server');
+                    } else {
+                        throw fetchError;
+                    }
+                }
+
+            } catch (error) {
+                console.error('Errore completo in applyFiltersAndSave:', error);
+
+                // Prova a salvare localmente come fallback
+                try {
+                    localStorage.setItem('pendingFilterUpdate', JSON.stringify(filterData));
+                    localStorage.setItem('pendingFilterTimestamp', Date.now().toString());
+                    console.log('Filtro salvato localmente come fallback');
+                } catch (storageError) {
+                    console.error('Impossibile salvare localmente:', storageError);
+                }
+
+                let errorMessage = getTranslation('int.error.sending.filters') || 'Errore nell\'invio dei filtri';
+
+                if (error.message.includes('Timeout')) {
+                    errorMessage += ': Timeout del server';
+                } else if (error.message.includes('connessione')) {
+                    errorMessage += ': Errore di connessione di rete';
+                } else if (error.message.includes('401') || error.message.includes('403')) {
+                    errorMessage += ': Sessione scaduta';
+                    setTimeout(redirectToLogin, 2000);
+                } else if (error.message.includes('422')) {
+                    errorMessage += ': Formato dati non valido';
+                    console.error('Probabile struttura errata del filtro. Verifica:');
+                    console.error('1. Portfolio deve essere array con solo selected: true');
+                    console.error('2. Yield deve essere array con solo selected: true');
+                    console.error('3. Account.list deve avere solo id_account e selected');
+                } else {
+                    errorMessage += ': ' + error.message;
+                }
+
+                showMessage(errorMessage, 'error');
+            }
+        }
+        function openTradeYieldDetails(id_account, id_instrument, yield_level, evalCurrency, instrCurrency,
+            account_level) {
+            console.log('openTradeYieldDetails called with id_account:', id_account, 'id_instrument:', id_instrument);
+            const params = new URLSearchParams();
+            params.set('id_account', id_account || '');
+            params.set('id_instrument', id_instrument || '');
+            if (yield_level) {
+                const cleanYield = yield_level.split(',')[1];
+                params.set('account_level_yield', cleanYield);
+            }
+            if (account_level) {
+                const cleanLevel = account_level.split(',')[0];
+                params.set('account_level', cleanLevel);
+            }
+            if (evalCurrency) params.set('currency', evalCurrency);
+            if (instrCurrency) params.set('instr_currency', instrCurrency);
+            const url = `dashboard-wallet-instrument-yields.html?${params.toString()}`;
+            console.log('Opening URL:', url);
+            window.open(url, '_blank');
+        }
+        // ========== PROFITABILITY TABLE ==========
+        let profitabilityData = [];
+        let profitabilityTableColumns = [];
+        let currentProfitabilitySort = { column: null, direction: 'asc' };
+        let currentProfitabilityGroup = null;
+
+        async function loadProfitability() {
+            try {
+                const payload = {
+                    username: credentials.username || "",
+                    token: credentials.token || "",
+                    language: credentials.language || "",
+                    filter: "",
+                    code: ""
+                };
+                const response = await fetch(`${API_URL}/getportfolioyield`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(payload)
+                });
+                if (!response.ok) throw new Error('HTTP ' + response.status);
+                const data = await response.json();
+                console.log('Profitability response from /getportfolioyield:', data);
+
+                if (data.status === 'ok') {
+                    classificationMap = {};
+                    let classificationList = data.classification;
+                    if (typeof classificationList === 'string') {
+                        try { classificationList = JSON.parse(classificationList.replace(/'/g, '"')); } catch (e) {
+                            classificationList = [];
+                        }
+                    }
+                    if (Array.isArray(classificationList)) {
+                        classificationList.forEach(item => {
+                            if (item.id_instrument) classificationMap[item.id_instrument] =
+                                item;
+                        });
+                        localStorage.setItem('classificationMap', JSON.stringify(classificationMap));
+                    }
+
+                    profitabilityData = [];
+                    let rawYield = data.portfolioyield;
+
+                    // Handle both formats: direct array or object with 'portfolioyield' key
+                    if (!Array.isArray(rawYield) && Array.isArray(data)) {
+                        rawYield = data;
+                    }
+                    if (!Array.isArray(rawYield)) {
+                        rawYield = [];
+                    }
+                    console.log('Raw portfolio yield array:', rawYield);
+
+                    // Direct assignment since data is already an array of yield items
+                    if (Array.isArray(rawYield)) {
+                        profitabilityData = rawYield.map(item => {
+                            if (item && typeof item === 'object') {
+                                // Convert numeric strings to numbers
+                                const flatItem = {};
+                                Object.keys(item).forEach(key => {
+                                    let val = item[key];
+                                    if (typeof val === 'string' && /^-?\d+(\.\d+)?$/.test(val.trim())) {
+                                        flatItem[key] = parseFloat(val);
+                                    } else {
+                                        flatItem[key] = val;
+                                    }
+                                });
+                                return flatItem;
+                            }
+                            return item;
+                        });
+                    }
+                    console.log('Parsed profitability data:', profitabilityData);
+                    if (profitabilityData.length > 0) {
+                        profitabilityData.forEach(item => {
+                            const ristot = item['RISTOT'];
+                            const giacmed = item['GIACMED'];
+                            if (typeof ristot === 'number' && typeof giacmed === 'number' && giacmed !== 0) item[
+                                '%'] = parseFloat(((ristot / giacmed) * 100).toFixed(2));
+                            else item['%'] = null;
+                        });
+                        if (profitabilityColumns.length > 0) profitabilityTableColumns = [...profitabilityColumns, '%'];
+                        else {
+                            const allKeys = new Set();
+                            profitabilityData.forEach(item => Object.keys(item).forEach(k => allKeys.add(k)));
+                            profitabilityTableColumns = Array.from(allKeys).filter(k => k !== 'Ticker');
+                        }
+                    }
+                    profitabilityData.sort((a, b) => {
+                        const getQty = (item) => {
+                            const key = Object.keys(item).find(k => k.toLowerCase() === 'quantity' || k
+                                .toLowerCase() === 'quantità' || k.toLowerCase() === 'qta');
+                            return key && item[key] ? Math.abs(parseFloat(item[key])) : 0;
+                        };
+                        return getQty(b) - getQty(a);
+                    });
+                    populateProfitabilityGroupingSelect(classificationList);
+                    renderProfitabilityTable();
+                    console.log('Profitability data loaded and rendered. Total items:', profitabilityData.length);
+                    console.log('Profitability table columns:', profitabilityTableColumns);
+                    document.getElementById('profitability-section').style.display = 'block';
+                    console.log('Profitability section made visible');
+                }
+            } catch (error) { console.error('Error loading profitability:', error); }
+        }
+
+        function populateProfitabilityGroupingSelect(classificationList) {
+            const select = document.getElementById('profitability-grouping-select');
+            select.innerHTML =
+                `<option value="">${getTranslation('int.noselection') || 'Nessun raggruppamento'}</option>`;
+            let keys = [];
+            if (classificationFilter && classificationFilter.length > 0) keys = classificationFilter;
+            else if (Array.isArray(classificationList) && classificationList.length > 0) keys = Object.keys(
+                classificationList[0]).filter(k => k !== 'id_instrument');
+            keys.forEach(key => {
+                const opt = document.createElement('option');
+                opt.value = key;
+                opt.textContent = getTranslation(key) || key;
+                select.appendChild(opt);
+            });
+        }
+
+        function onProfitabilityGroupingChange() {
+            const expandCheckbox = document.getElementById('expand-profitability-details');
+            if (expandCheckbox) expandCheckbox.checked = false;
+            updateProfitabilityGrouping();
+        }
+
+        function updateProfitabilityGrouping() {
+            currentProfitabilityGroup = document.getElementById('profitability-grouping-select').value;
+            renderProfitabilityTable();
+        }
+
+        function renderProfitabilityTable() {
+            console.log('renderProfitabilityTable called. profitabilityData length:', profitabilityData.length);
+            console.log('selectedAccounts:', selectedAccounts);
+            const thead = document.getElementById('profitability-header-row');
+            const tbody = document.getElementById('profitability-body');
+            if (!thead || !tbody) {
+                console.error('ERROR: profitability-header-row or profitability-body element not found!');
+                return;
+            }
+            thead.innerHTML = '';
+            tbody.innerHTML = '';
+            window._profitabilityRowCounter = 0;
+            let displayData = [];
+            if (selectedAccounts.length > 0) {
+                displayData = profitabilityData.filter(item => isAccountSelected(item.id_account));
+                console.log('Filtered displayData (with account selection):', displayData.length);
+            } else {
+                displayData = [...profitabilityData];
+                console.log('Using all profitabilityData (no account filter):', displayData.length);
+            }
+
+            // Filtra solo i record che hanno RISTOT valorizzato
+            displayData = displayData.filter(item => {
+                return item.RISTOT !== undefined && item.RISTOT !== null && item.RISTOT !== '';
+            });
+            console.log('After RISTOT filter:', displayData.length, 'items');
+
+            // Row number header
+            const thRowNumP = document.createElement('th');
+            thRowNumP.textContent = '#';
+            thRowNumP.style.textAlign = 'center';
+            thRowNumP.style.width = '36px';
+            thRowNumP.style.minWidth = '36px';
+            thRowNumP.style.color = '#999';
+            thRowNumP.style.fontWeight = '400';
+            thRowNumP.style.fontSize = '11px';
+            thead.appendChild(thRowNumP);
+
+            profitabilityTableColumns.forEach((col, index) => {
+                const th = document.createElement('th');
+                th.draggable = true;
+                th.ondragstart = (e) => handleProfitabilityDragStart(e, index);
+                th.ondragover = (e) => handleProfitabilityDragOver(e);
+                th.ondrop = (e) => handleProfitabilityDrop(e, index);
+                th.onclick = () => sortProfitability(col);
+                const handle = document.createElement('span');
+                handle.className = 'drag-handle';
+                handle.textContent = '⋮';
+                th.appendChild(handle);
+                th.appendChild(document.createTextNode(getTranslation(col) || col));
+                if (currentProfitabilitySort.column === col) th.classList.add(currentProfitabilitySort.direction === 'asc' ?
+                    'sort-asc' : 'sort-desc');
+                thead.appendChild(th);
+            });
+
+            if (currentProfitabilitySort.column) {
+                displayData.sort((a, b) => {
+                    const valA = a[currentProfitabilitySort.column];
+                    const valB = b[currentProfitabilitySort.column];
+                    if (valA < valB) return currentProfitabilitySort.direction === 'asc' ? -1 : 1;
+                    if (valA > valB) return currentProfitabilitySort.direction === 'asc' ? 1 : -1;
+                    return 0;
+                });
+            }
+
+            const calculateTotals = (items, columns) => {
+                const totals = {};
+                columns.forEach(col => {
+                    if (col === 'Ticker') { totals[col] = 'TOTAL'; return; }
+                    if (col === 'id_account' || col === '%') { totals[col] = ''; return; }
+                    const lower = col.toLowerCase();
+                    // Non sommare il campo quantity (e varianti)
+                    if (lower === 'quantity' || lower.includes('quantity') || lower.includes('qta')) {
+                        totals[col] = '';
+                        return;
+                    }
+                    if (lower.includes('per@')) { totals[col] = ''; return; }
+                    const isNumeric = items.some(item => {
+                        const val = item[col]; return typeof val === 'number' || (
+                            typeof val === 'string' && /^-?\d+(\.\d+)?$/.test(val));
+                    });
+                    if (isNumeric) {
+                        const sum = items.reduce((acc, curr) => {
+                            let val = curr[col];
+                            if (typeof val === 'string') val = parseFloat(val);
+                            return acc + (val || 0);
+                        }, 0);
+                        totals[col] = parseFloat(sum.toFixed(2));
+                    } else totals[col] = '';
+                });
+
+                // Calcolo rendimento percentuale per riga totale
+                const totalRistot = totals['RISTOT'];
+                const totalGiacmed = totals['GIACMED'];
+                if (typeof totalRistot === 'number' && typeof totalGiacmed === 'number' && totalGiacmed !== 0) {
+                    totals['%'] = parseFloat(((totalRistot / totalGiacmed) * 100).toFixed(2));
+                } else {
+                    totals['%'] = '';
+                }
+
+                return totals;
+            };
+
+            if (currentProfitabilityGroup) {
+                const groups = {};
+                displayData.forEach(item => {
+                    let groupVal = 'int.other';
+                    const instrumentId = item.id_instrument;
+                    if (instrumentId) {
+                        let classObj = classificationMap[instrumentId] || classificationMap[String(instrumentId)];
+                        if (classObj && classObj[currentProfitabilityGroup]) groupVal = classObj[
+                            currentProfitabilityGroup];
+                    }
+                    if (!groups[groupVal]) groups[groupVal] = [];
+                    groups[groupVal].push(item);
+                });
+
+                const isExpanded = document.getElementById('expand-profitability-details')?.checked;
+
+                Object.keys(groups).sort().forEach(group => {
+                    const groupItems = groups[group];
+
+                    // Totale del gruppo (Sempre visibile, messo in testa)
+                    const groupTotal = calculateTotals(groupItems, profitabilityTableColumns);
+
+                    // Sovrascrivi la prima colonna con la descrizione del gruppo
+                    let groupName = group;
+                    if (currentProfitabilityGroup === 'sector') {
+                        if (group === 'int.other' || group === '---') {
+                            groupName = getTranslation('dom.sector:---') || getTranslation('int.other') || 'Altro';
+                        } else {
+                            groupName = getTranslation('dom.sector:' + group);
+                        }
+                    } else if (currentProfitabilityGroup === 'industry') {
+                        if (group === 'int.other' || group === '---') {
+                            groupName = getTranslation('int.other') || 'Altro';
+                        } else {
+                            groupName = getTranslation('dom.industry:' + group);
+                        }
+                    } else if (currentProfitabilityGroup === 'instrument_type') {
+                        if (group === 'int.other' || group === '---') {
+                            groupName = getTranslation('int.other') || 'Altro';
+                        } else {
+                            groupName = getTranslation('dom.instrument_type:' + group);
+                        }
+                    } else if (currentProfitabilityGroup === 'code_market') {
+                        if (group === 'int.other' || group === '---') {
+                            groupName = getTranslation('int.other') || 'Altro';
+                        } else {
+                            groupName = getTranslation('dom.code_market:' + group);
+                        }
+                    } else {
+                        groupName = getTranslation(group);
+                    }
+                    const groupDesc = `${groupName} (${groupItems.length})`;
+                    const firstCol = profitabilityTableColumns[0];
+                    groupTotal[firstCol] = groupDesc;
+
+                    renderProfitabilityRow(groupTotal, tbody, true);
+
+                    // Dettagli (solo se espanso)
+                    if (isExpanded) {
+                        groupItems.forEach(item => renderProfitabilityRow(item, tbody));
+                    }
+                });
+                const grandTotal = calculateTotals(displayData, profitabilityTableColumns);
+                renderProfitabilityRow(grandTotal, tbody, true, true);
+            } else {
+                displayData.forEach(item => renderProfitabilityRow(item, tbody));
+                const grandTotal = calculateTotals(displayData, profitabilityTableColumns);
+                renderProfitabilityRow(grandTotal, tbody, true, true);
+            }
+        }
+
+        function renderProfitabilityRow(item, tbody, isTotal = false, isGrandTotal = false) {
+            const tr = document.createElement('tr');
+            if (isTotal) {
+                tr.style.fontWeight = 'bold';
+                tr.style.background = isGrandTotal ? '#f5f5f5' : '#fafafa';
+                tr.style.borderTop = isGrandTotal ? '2px solid #000' : '1px solid #ccc';
+            } else {
+                tr.onclick = () => {
+                    selectProfitabilityRow(tr, item);
+                    // Row click only selects
+                };
+            }
+            // Row number cell
+            const tdRowNumP = document.createElement('td');
+            tdRowNumP.style.textAlign = 'center';
+            tdRowNumP.style.color = '#bbb';
+            tdRowNumP.style.fontSize = '11px';
+            tdRowNumP.style.userSelect = 'none';
+            tdRowNumP.style.width = '36px';
+            tdRowNumP.style.minWidth = '36px';
+            if (!isTotal) {
+                window._profitabilityRowCounter = (window._profitabilityRowCounter || 0) + 1;
+                tdRowNumP.textContent = window._profitabilityRowCounter;
+            }
+            tr.appendChild(tdRowNumP);
+            profitabilityTableColumns.forEach((col, index) => {
+                const td = document.createElement('td');
+                let val = item[col];
+
+                let isClickableAccount = (col === 'id_account') && !isTotal;
+                let isClickableDescription = (col === 'instrument_description' || col === 'description') && !isTotal;
+                let isClickableCode = (col === 'id_instrument' || col === 'Ticker') && !isTotal;
+
+                if (isClickableAccount) {
+                    const span = document.createElement('span');
+                    span.textContent = val !== undefined ? val : '';
+                    span.style.cursor = 'pointer';
+                    span.style.color = '#000';
+                    span.style.textDecoration = 'underline';
+                    span.onclick = (e) => {
+                        e.stopPropagation();
+                        // Open Yield Details
+                        console.log('Account clicked:', val, 'Ticker:', item.Ticker, 'id_instrument:', item
+                            .id_instrument);
+                        const idAccount = val;
+                        const idInstrument = item.Ticker || item.id_instrument;
+                        const accObj = accountsData.find(a => String(a.id_account) === String(idAccount)) || {};
+                        const accountLevelYield = item.account_level_yield || item.account_level || accObj
+                            .account_level_yield || accObj.account_level || '';
+                        const accountLevel = item.account_level_portfolio || item.account_level || accObj
+                            .account_level || '';
+                        const classObj = classificationMap[idInstrument] || classificationMap[String(idInstrument)] ||
+                            {};
+                        const instrCurrency = item.id_currency || classObj.id_currency || item.currency || '';
+                        const evalCurrency = localStorage.getItem('currency') || '';
+                        if (idAccount && idInstrument) {
+                            console.log('Opening yield details with id_account:', idAccount, 'id_instrument:',
+                                idInstrument);
+                            openTradeYieldDetails(idAccount, idInstrument, accountLevelYield, evalCurrency,
+                                instrCurrency, accountLevel);
+                        } else {
+                            console.warn('Missing id_account or id_instrument:', { idAccount, idInstrument });
+                        }
+                    };
+                    td.appendChild(span);
+                } else if (isClickableCode) {
+                    const span = document.createElement('span');
+                    span.textContent = val !== undefined ? val : '';
+                    span.style.cursor = 'pointer';
+                    span.style.color = '#000';
+                    span.style.textDecoration = 'underline';
+                    span.onclick = (e) => {
+                        e.stopPropagation();
+                        // Open Instrument Graph
+                        const params = new URLSearchParams();
+                        params.set('username', credentials.username || '');
+                        params.set('token', credentials.token || '');
+                        params.set('language', credentials.language || '');
+                        params.set('id_instrument', item.id_instrument || item.Ticker || val);
+                        params.set('currency', localStorage.getItem('currency') || 'EUR');
+                        window.open(`dashboard-graph-prices.html?${params.toString()}`, '_blank');
+                    };
+                    td.appendChild(span);
+                } else if (isClickableDescription) {
+                    const span = document.createElement('span');
+                    span.textContent = val !== undefined ? val : '';
+                    span.style.cursor = 'pointer';
+                    span.style.color = '#000';
+                    span.style.textDecoration = 'underline';
+                    span.onclick = (e) => {
+                        e.stopPropagation();
+                        // Open Instrument Details
+                        const params = new URLSearchParams();
+                        params.set('username', credentials.username || '');
+                        params.set('token', credentials.token || '');
+                        params.set('language', credentials.language || '');
+                        params.set('id_instrument', item.id_instrument || item.Ticker || val);
+                        params.set('currency', localStorage.getItem('currency') || 'EUR');
+                        window.open(`dashboard-detail-instrument.html?${params.toString()}`, '_blank');
+                    };
+                    td.appendChild(span);
+                } else if (val !== undefined) {
+                    const colDescription = getTranslation(col) || col;
+                    const isPercentageCol = colDescription.includes('%');
+                    if (typeof val === 'number') {
+                        if (isPercentageCol && val > 5000) td.textContent = '--';
+                        else {
+                            td.textContent = val.toLocaleString(undefined, {
+                                minimumFractionDigits: 2,
+                                maximumFractionDigits: 2
+                            }) + (isPercentageCol ? ' %' : '');
+                            if (isPercentageCol) {
+                                td.style.color = val >= 0 ? '#27ae60' : '#e74c3c';
+                                td.style.fontWeight = '600';
+                            }
+                        }
+                        td.style.textAlign = 'right';
+                        if (!col.toLowerCase().includes('%')) td.title = col;
+                    } else td.textContent = val;
+                } else td.textContent = '';
+                tr.appendChild(td);
+            });
+            tbody.appendChild(tr);
+        }
+
+        function sortProfitability(col) {
+            if (currentProfitabilitySort.column === col) currentProfitabilitySort.direction = currentProfitabilitySort
+                .direction === 'asc' ? 'desc' : 'asc';
+            else {
+                currentProfitabilitySort.column = col;
+                currentProfitabilitySort.direction = 'asc';
+            }
+            renderProfitabilityTable();
+        }
+
+        let draggedProfitabilityColIndex = null;
+
+        function handleProfitabilityDragStart(e, index) {
+            draggedProfitabilityColIndex = index;
+            e.dataTransfer.effectAllowed = 'move';
+        }
+
+        function handleProfitabilityDragOver(e) {
+            e.preventDefault();
+            e.dataTransfer.dropEffect = 'move';
+        }
+
+        function handleProfitabilityDrop(e, index) {
+            e.preventDefault();
+            if (draggedProfitabilityColIndex === index) return;
+            const col = profitabilityTableColumns.splice(draggedProfitabilityColIndex, 1)[0];
+            profitabilityTableColumns.splice(index, 0, col);
+            renderProfitabilityTable();
+        }
+
+        async function selectProfitabilityRow(tr, item) {
+            document.querySelectorAll('#profitability-body tr').forEach(r => r.classList.remove('selected'));
+            tr.classList.add('selected');
+        }
+        // ========== LOGOUT ==========
+        async function logout() {
+            const performLocalLogout = () => {
+                localStorage.clear();
+                window.location.href = 'login.html';
+            };
+
+            try {
+                const payload = {
+                    username: credentials.username || "",
+                    token: credentials.token || "",
+                    language: credentials.language || "",
+                    filter: credentials.filter || "",
+                    code: ""
+                };
+
+                // Tenta il logout sul server
+                const response = await fetch(`${API_URL}/logout`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(payload)
+                }).catch(err => {
+                    console.warn('Network or CORS error during logout:', err);
+                    return { ok: false };
+                });
+
+                // Indipendentemente dal successo del server (anche in caso di 500 o CORS),
+                // eseguiamo il logout locale per non bloccare l'utente.
+                performLocalLogout();
+
+            } catch (error) {
+                console.error('Logout script error:', error);
+                performLocalLogout();
+            }
+        }
+        function redirectToLogin() {
+            localStorage.clear();
+            window.location.href = 'login.html';
+        }
+        // ========== FUNZIONE PER GENERARE INTESTAZIONE PDF ==========
+        function generatePDFHeader(reportType) {
+            const f = (filterData && filterData.Filter) ? filterData.Filter : {};
+            const dateStart = f.date_start || '';
+            const dateEnd = f.date_end || '';
+            const user = credentials.username || localStorage.getItem('username') || '';
+            const lang = credentials.language || localStorage.getItem('language') || 'it_IT';
+            let currency = localStorage.getItem('currency') || 'EUR';
+            const currencyDisplay = document.getElementById('currencyDisplay');
+            if (currencyDisplay && currencyDisplay.textContent && currencyDisplay.textContent !== '-') {
+                const parts = currencyDisplay.textContent.split(' ');
+                currency = parts.length > 1 ? parts[1] : parts[0];
+            }
+
+            // Ottieni la lista dei rapporti selezionati
+            const selectedReports = accountsData.filter(a => a.selected).map(a => ({
+                id: a.id_account,
+                description: a.description || a.id_account
+            }));
+
+            // Ottieni il nome del portfolio selezionato (tradotto)
+            const portfolioSelect = document.getElementById('portfolio');
+            let portfolioName = '';
+            if (portfolioSelect) {
+                const selectedOption = portfolioSelect.options[portfolioSelect.selectedIndex];
+                if (selectedOption && selectedOption.value) {
+                    portfolioName = selectedOption.textContent || selectedOption.value;
+                }
+            }
+
+            // Ottieni il nome della redditività selezionata (tradotto)
+            const profitabilitySelect = document.getElementById('profitability');
+            let profitabilityName = '';
+            if (profitabilitySelect) {
+                const selectedOption = profitabilitySelect.options[profitabilitySelect.selectedIndex];
+                if (selectedOption && selectedOption.value) {
+                    profitabilityName = selectedOption.textContent || selectedOption.value;
+                }
+            }
+
+            // Traduci le label
+            const reportLabel = reportType === 'portfolio' ?
+                (getTranslation('int.portfolio') || 'Portafoglio') :
+                (getTranslation('int.profitability') || 'Redditività');
+
+            const userLabel = getTranslation('int.user.label') || 'Utente';
+            const langLabel = getTranslation('int.language') || 'Lingua';
+            const currencyLabel = getTranslation('int.currency') || 'Divisa';
+            const dateStartLabel = getTranslation('int.date.start') || 'Data iniziale';
+            const dateEndLabel = getTranslation('int.date.end') || 'Data finale';
+            const portfolioLabel = getTranslation('int.portfolio') || 'Portafoglio';
+            const profitabilityLabel = getTranslation('int.profitability') || 'Redditività';
+            const reportsLabel = getTranslation('int.reports.selected') || 'Rapporti selezionati';
+            const noReportsLabel = getTranslation('int.no.reports.selected') || 'Nessun rapporto selezionato';
+
+            // Costruisci l'HTML dell'intestazione con design moderno
+            let headerHTML = `
+                <div class="pdf-header">
+                    <div class="pdf-title">${getTranslation('int.pdf.report') || 'Report'} - ${reportLabel}</div>
+                    <div class="pdf-divider"></div>
+                    <div class="pdf-grid">
+                        <div><span class="label">${userLabel}:</span> <span class="value">${user}</span></div>
+                        <div><span class="label">${langLabel}:</span> <span class="value">${lang}</span></div>
+                        <div><span class="label">${currencyLabel}:</span> <span class="value">${currency}</span></div>
+                        <div><span class="label">${dateStartLabel}:</span> <span class="value">${dateStart}</span></div>
+                        <div><span class="label">${dateEndLabel}:</span> <span class="value">${dateEnd}</span></div>
+                        <div><span class="label">${portfolioLabel}:</span> <span class="value">${portfolioName || '-'}</span></div>
+                        <div><span class="label">${profitabilityLabel}:</span> <span class="value">${profitabilityName || '-'}</span></div>
+                    </div>
+                    <div class="pdf-divider"></div>
+                    <div class="pdf-reports-title">${reportsLabel} <span class="pdf-report-count">(${selectedReports.length})</span></div>
+                    ${selectedReports.length > 0 ? `
+                    <div class="pdf-report-list">
+                        ${selectedReports.map(r => `<span class="pdf-report-item">${r.id}${r.description && r.description !== r.id ? ' - ' + r.description : ''}</span>`).join('')}
+                    </div>
+                    ` : `<div class="pdf-no-reports">${noReportsLabel}</div>`}
+                </div>
+            `;
+
+            return headerHTML;
+        }
+
+        // ========== FUNZIONE MODIFICATA PER ESPORTAZIONE PDF CON INTESTAZIONE ==========
+        async function exportSectionToPDF(sectionId, filename, btn) {
+            const originalText = btn.innerHTML;
+            btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> PDF';
+            btn.disabled = true;
+
+            try {
+                await new Promise(r => setTimeout(r, 100));
+
+                // Aggiungi la classe per nascondere elementi durante l'esportazione
+                document.body.classList.add('exporting-pdf');
+
+                const element = document.getElementById(sectionId);
+
+                // Determina il tipo di report
+                const reportType = sectionId === 'portfolio-section' ? 'portfolio' : 'profitability';
+
+                // Genera l'intestazione HTML
+                const headerHTML = generatePDFHeader(reportType);
+
+                // Crea un wrapper temporaneo per l'intestazione
+                const headerWrapper = document.createElement('div');
+                headerWrapper.id = 'pdf-header-wrapper';
+                headerWrapper.innerHTML = headerHTML;
+                headerWrapper.style.cssText = 'width: 100%; margin-bottom: 15px;';
+
+                // Rimuovi eventuali vecchi wrapper
+                const oldWrapper = document.getElementById('pdf-header-wrapper');
+                if (oldWrapper) oldWrapper.remove();
+
+                // Inserisci l'intestazione all'inizio del container da esportare
+                element.insertBefore(headerWrapper, element.firstChild);
+
+                // Rimuovi la prima colonna (checkbox) dalla tabella durante l'esportazione
+                const tables = element.querySelectorAll('.data-table');
+                tables.forEach(table => {
+                    // Nascondi la prima colonna dell'header
+                    const headerRow = table.querySelector('thead tr');
+                    if (headerRow) {
+                        const firstTh = headerRow.querySelector('th:first-child');
+                        if (firstTh) firstTh.style.display = 'none';
+                    }
+                    // Nascondi la prima colonna di ogni riga del body
+                    const rows = table.querySelectorAll('tbody tr');
+                    rows.forEach(row => {
+                        const firstTd = row.querySelector('td:first-child');
+                        if (firstTd) firstTd.style.display = 'none';
+                    });
+                });
+
+                // Attendi un momento per il rendering
+                await new Promise(r => setTimeout(r, 200));
+
+                const canvas = await html2canvas(element, {
+                    scale: 2.5,
+                    backgroundColor: '#ffffff',
+                    logging: false,
+                    useCORS: true,
+                    allowTaint: true,
+                    windowWidth: element.scrollWidth,
+                    windowHeight: element.scrollHeight
+                });
+
+                // Rimuovi gli elementi temporanei
+                const headerWrapperRemoved = document.getElementById('pdf-header-wrapper');
+                if (headerWrapperRemoved) headerWrapperRemoved.remove();
+
+                // Ripristina la prima colonna nelle tabelle
+                tables.forEach(table => {
+                    const headerRow = table.querySelector('thead tr');
+                    if (headerRow) {
+                        const firstTh = headerRow.querySelector('th:first-child');
+                        if (firstTh) firstTh.style.display = '';
+                    }
+                    const rows = table.querySelectorAll('tbody tr');
+                    rows.forEach(row => {
+                        const firstTd = row.querySelector('td:first-child');
+                        if (firstTd) firstTd.style.display = '';
+                    });
+                });
+
+                document.body.classList.remove('exporting-pdf');
+
+                const imgData = canvas.toDataURL('image/jpeg', 0.95);
+                const { jsPDF } = window.jspdf;
+
+                const pdf = new jsPDF({
+                    orientation: 'landscape',
+                    unit: 'mm',
+                    format: 'a4'
+                });
+
+                const pdfWidth = pdf.internal.pageSize.getWidth();
+                const pdfHeight = pdf.internal.pageSize.getHeight();
+
+                const imgProps = pdf.getImageProperties(imgData);
+                const margin = 8;
+
+                const renderWidth = pdfWidth - (margin * 2);
+                const renderHeight = (imgProps.height * renderWidth) / imgProps.width;
+
+                if (renderHeight > (pdfHeight - margin * 2)) {
+                    let heightLeft = renderHeight;
+                    let position = margin;
+                    const usableHeight = pdfHeight - margin * 2;
+
+                    pdf.addImage(imgData, 'JPEG', margin, position, renderWidth, renderHeight);
+                    heightLeft -= usableHeight;
+
+                    while (heightLeft > 0) {
+                        position = position - usableHeight;
+                        pdf.addPage();
+                        pdf.addImage(imgData, 'JPEG', margin, position, renderWidth, renderHeight);
+                        heightLeft -= usableHeight;
+                    }
+                } else {
+                    const x = (pdfWidth - renderWidth) / 2;
+                    const y = (pdfHeight - renderHeight) / 2;
+                    pdf.addImage(imgData, 'JPEG', x, y, renderWidth, renderHeight);
+                }
+
+                pdf.save(filename + '.pdf');
+
+            } catch (error) {
+                console.error("Error exporting PDF:", error);
+                // Rimuovi elementi temporanei in caso di errore
+                const headerWrapperRemoved = document.getElementById('pdf-header-wrapper');
+                if (headerWrapperRemoved) headerWrapperRemoved.remove();
+                const styleRemoved = document.getElementById('pdf-export-style');
+                if (styleRemoved) styleRemoved.remove();
+                document.body.classList.remove('exporting-pdf');
+
+                // Ripristina la prima colonna nelle tabelle in caso di errore
+                const tables = document.querySelectorAll('.data-table');
+                tables.forEach(table => {
+                    const headerRow = table.querySelector('thead tr');
+                    if (headerRow) {
+                        const firstTh = headerRow.querySelector('th:first-child');
+                        if (firstTh) firstTh.style.display = '';
+                    }
+                    const rows = table.querySelectorAll('tbody tr');
+                    rows.forEach(row => {
+                        const firstTd = row.querySelector('td:first-child');
+                        if (firstTd) firstTd.style.display = '';
+                    });
+                });
+
+                alert("Errore durante l'esportazione in PDF");
+            } finally {
+                btn.innerHTML = originalText;
+                btn.disabled = false;
+            }
+        }
+
+        // ========== INITIALIZATION ==========
+        window.addEventListener('load', async () => {
+            if (checkAuthentication()) {
+                await initializeLanguages();
+                await loadTranslations(credentials.language);
+                updatePageTranslations();
+                await updateUserInfo();
+                await loadFilter();
+                await loadProfitability();
+            }
+        });
+
+        document.getElementById('apply-filters')?.addEventListener('click', (e) => {
+            e.preventDefault();
+            applyFiltersAndSave();
+        });
+
+    </script>
+</body>
+
+</html>
