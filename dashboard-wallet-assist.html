@@ -3243,7 +3243,7 @@
         let walletTimer = null;
         let walletRunId = 0;
 
-        const WA_DATE_KEYS = ['date_trade', 'date_event', 'date_operation', 'date_value', 'date_settlement', 'date', 'data'];
+        const WA_DATE_KEYS = ['date_trade', 'date_event', 'date_operation', 'date_value', 'date_settlement', 'date', 'data', 'date_advice', 'timestamp', 'date_time'];
         const WA_QTY_KEYS = ['quantity', 'qty', 'qta'];
         const WA_PRICE_KEYS = ['price', '$price', 'price_trade', 'price_unit', 'price_end'];
         const WA_AMOUNT_KEYS = ['amount:net', 'amount', '$amount', 'amount_curr', 'cost_amount', '$cost_amount_curr', 'controvalore', 'value'];
@@ -3339,9 +3339,9 @@
         }
 
         function waAdviceSide(a) {
-            const s = String(a.advice_op || a.advice || '').toLowerCase();
-            if (s.includes('sell')) return 'sell';
-            if (s.includes('buy')) return 'buy';
+            const s = String(a.advice_op || a.advice || a.side || a.operation || a.type || a.advice_type || '').toLowerCase();
+            if (s.includes('sell') || s === 's' || s === 'v') return 'sell';
+            if (s.includes('buy') || s === 'b' || s === 'a') return 'buy';
             return null;
         }
 
@@ -3446,7 +3446,7 @@
                     if (!resp.ok) throw new Error('HTTP ' + resp.status);
                     const res = await resp.json();
                     if (res.status !== 'ok') throw new Error(res.msg || 'advice non disponibili');
-                    walletAdvice = res.advice || res.data || [];
+                    walletAdvice = res.advice || res.advices || res.data || res.results || res.list || (Array.isArray(res) ? res : []);
                     walletAdviceError = '';
                 } catch (e) {
                     console.error('[WalletAssist] getadvice error', e);
@@ -3594,12 +3594,51 @@
                 });
             });
 
-            const instrSet = new Set(walletSelection.map(s => waNormId(s.instrument)));
-            if (Array.isArray(walletAdvice)) {
-                walletAdvice.forEach(raw => {
-                    const instr = waPick(raw, ['Ticker', 'id_instrument', 'instrument', 'ticker']);
+            const instrSet = new Set();
+            walletSelection.forEach(s => {
+                const n = waNormId(s.instrument);
+                if (n) {
+                    instrSet.add(n);
+                    const base = n.split('.')[0];
+                    if (base && base !== n) instrSet.add(base);
+                }
+            });
+
+            let adviceList = [];
+            if (walletAdvice) {
+                if (Array.isArray(walletAdvice)) {
+                    adviceList = walletAdvice;
+                } else if (typeof walletAdvice === 'object') {
+                    adviceList = Object.values(walletAdvice).flatMap(v => Array.isArray(v) ? v : [v]);
+                }
+            }
+
+            if (adviceList.length > 0) {
+                adviceList.forEach(raw => {
+                    if (!raw) return;
+
+                    const instr = waPick(raw, ['Ticker', 'id_instrument', 'instrument', 'ticker', 'id_ticker', 'code_isin']);
                     const norm = waNormId(instr);
-                    if (!instrSet.has(norm)) return;
+                    if (!norm) return;
+
+                    let matchedInstr = null;
+                    if (instrSet.has(norm)) {
+                        matchedInstr = norm;
+                    } else {
+                        const base = norm.split('.')[0];
+                        if (base && instrSet.has(base)) {
+                            matchedInstr = base;
+                        } else {
+                            for (const w of instrSet) {
+                                if (w.includes(norm) || norm.includes(w)) {
+                                    matchedInstr = w;
+                                    break;
+                                }
+                            }
+                        }
+                    }
+                    if (!matchedInstr) return;
+
                     const side = waAdviceSide(raw);
                     if (!side) return;
 
@@ -3610,8 +3649,9 @@
                     if (!d) return;
                     if (from && d < from) return;
                     if (d > to) return;
+
                     events.push({
-                        kind: 'advice', side, date: d, acc: '', instr: instr, raw
+                        kind: 'advice', side, date: d, acc: raw.id_account || '', instr: instr, raw
                     });
                 });
             }
