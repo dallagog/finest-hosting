@@ -1522,10 +1522,9 @@
         }
 
         // Trade advice: carrello verde = buy, carrello rosso = sell.
-        // Il carrello e' disegnato 2 cm sopra il punto del prezzo (1 cm CSS = 96/2.54 px),
-        // restando sempre dentro l'area del grafico e sotto i pallini degli eventi.
-        const TRADE_ADVICE_GAP_PX = 2 * 96 / 2.54;
-        const TRADE_ADVICE_RADIUS = 14;
+        // Il carrello e' disegnato in alto nel grafico, sulla verticale della data
+        // e sotto i pallini degli eventi.
+        const TRADE_ADVICE_RADIUS = 16;
         const tradeAdvicePlugin = {
             id: 'tradeAdvice',
             afterDatasetsDraw(chart) {
@@ -1544,16 +1543,6 @@
 
                     const xBase = scales.x.getPixelForValue(index);
 
-                    // Y del punto prezzo (prezzo mercato, altrimenti prezzo in valuta); se assente usa la base del grafico
-                    let pointY = null;
-                    [0, 1].forEach(di => {
-                        if (pointY !== null || !chart.isDatasetVisible(di)) return;
-                        const v = chart.data.datasets[di].data[index];
-                        const el = chart.getDatasetMeta(di).data[index];
-                        if (v !== null && v !== undefined && el && isFinite(el.y)) pointY = el.y;
-                    });
-                    if (pointY === null) pointY = chartArea.bottom;
-
                     // Pallini evento (N/D/I) in alto: il carrello non deve coprirli
                     let rows = 0;
                     if (eventsOn) {
@@ -1561,12 +1550,8 @@
                         const ie = eventInstrumentRaw[label];
                         if (Array.isArray(ie) && ie.length > 0) rows++;
                     }
-                    const minY = chartArea.top + 4 + rows * 18 + R;
-                    const maxY = pointY - R - 4;                    // non coprire il punto del prezzo
-
-                    let cy = pointY - TRADE_ADVICE_GAP_PX;          // 2 cm sopra il punto
-                    if (cy < minY) cy = minY;                       // resta nel grafico
-                    if (cy > maxY) cy = Math.max(maxY, chartArea.top + R + 2);
+                    // Carrello fisso in alto, subito sotto i pallini degli eventi
+                    const cy = chartArea.top + 4 + rows * 18 + R;
 
                     const spread = R + 2;
                     advices.forEach((a, i) => {
