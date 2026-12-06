@@ -4,7 +4,7 @@
 <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Wallet Assist 1.0</title>
+    <title>Wallet Assist 0.4</title>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
@@ -3238,7 +3238,6 @@
             return isFinite(n) ? n.toLocaleString(undefined, { maximumFractionDigits: 4 }) : String(v);
         }
 
-        // ✅ Formato data ISO YYYY-MM-DD
         function waFmtDate(d) {
             if (!(d instanceof Date) || isNaN(d)) return '';
             const y = d.getFullYear();
@@ -3273,7 +3272,6 @@
             return null;
         }
 
-        // ✅ currency di SESSIONE per /gettrade
         function waGetSessionCurrency() {
             let c = localStorage.getItem('currency') || 'EUR';
             const el = document.getElementById('currencyDisplay');
@@ -3299,7 +3297,6 @@
             if (!level) level = (document.getElementById('portfolio') || {}).value || '';
             if (!levelYield) levelYield = (document.getElementById('profitability') || {}).value || '';
 
-            // ✅ currency di sessione
             const evalCurrency = waGetSessionCurrency();
             const instrCurrency = String(item.id_currency || classObj.id_currency || item.currency || '').trim();
             const currency = evalCurrency;
@@ -3323,8 +3320,9 @@
                 id_account: s.account,
                 id_instrument: s.instrument,
                 account_level: s.level,
-                currency: s.currency,
-                instr_currency: s.currency
+                account_level_yield: s.levelYield, // ✅ Aggiunto per costruire il path corretto (es. #EMVL.json)
+                currency: s.currency,              // ✅ Valuta dell'utente (es. EUR)
+                instr_currency: s.instrCurrency || s.currency // ✅ Valuta dello strumento (es. USD)
             };
             const resp = await fetch(`${API_URL}/gettrade`, {
                 method: 'POST',
@@ -3434,7 +3432,6 @@
             renderWalletAssist();
         }
 
-        // --- Rendering timeline moderno ---
         function waTooltipHtml(ev) {
             const rows = [];
             const addRow = (label, v, hl = false) => {
@@ -3455,7 +3452,7 @@
                 if (q !== undefined) addRow(waTr('int.quantity', 'Quantità'), waFmtNum(q));
                 const pr = waPick(t, WA_PRICE_KEYS);
                 if (pr !== undefined) addRow(waTr('int.price', 'Prezzo'), waFmtNum(pr));
-                // ✅ controvalore = prezzo * quantità se manca
+
                 let am = waPick(t, WA_AMOUNT_KEYS);
                 if (am === undefined && pr !== undefined && q !== undefined) {
                     const pn = parseFloat(String(pr).replace(',', '.'));
@@ -3463,6 +3460,7 @@
                     if (isFinite(pn) && isFinite(qn)) am = +(pn * qn).toFixed(2);
                 }
                 if (am !== undefined) addRow(waTr('int.amount', 'Controvalore'), waFmtNum(am), true);
+
                 const cc = waPick(t, WA_CCY_KEYS);
                 if (cc !== undefined) addRow(waTr('int.currency', 'Divisa'), cc);
             } else {
@@ -3480,7 +3478,6 @@
             return `<div class="wa-tt-h">${head}</div>${rows.join('')}`;
         }
 
-        // Costruisce gli eventi della timeline dai dati cache
         function waCollectEvents() {
             const events = [];
             const today = new Date();
@@ -3498,7 +3495,6 @@
                 return d || today;
             })();
 
-            // trades
             walletSelection.forEach(sel => {
                 const cached = walletTradeCache.get(sel.key);
                 if (!cached || cached.error) return;
@@ -3515,7 +3511,6 @@
                 });
             });
 
-            // advice (market-wide, non per conto) – match per strumento
             const instrSet = new Set(walletSelection.map(s => waNormId(s.instrument)));
             if (Array.isArray(walletAdvice)) {
                 walletAdvice.forEach(raw => {
@@ -3549,7 +3544,6 @@
 
             const { events, from, to } = waCollectEvents();
 
-            // range
             let minD = from, maxD = to;
             if (!minD || !maxD) {
                 if (events.length) {
@@ -3564,7 +3558,6 @@
             if (minD > maxD) { const t = minD; minD = maxD; maxD = t; }
             const spanMs = Math.max(1, maxD.getTime() - minD.getTime());
 
-            // raggruppa per strumento+conto
             const bands = new Map();
             walletSelection.forEach(s => {
                 const k = s.key;
@@ -3576,7 +3569,6 @@
                 bands.get(k).events.push(ev);
             });
 
-            // asse X ticks (max 8)
             const ticks = [];
             const nTicks = 8;
             for (let i = 0; i <= nTicks; i++) {
@@ -3589,7 +3581,6 @@
                 return Math.max(0, Math.min(100, p));
             };
 
-            // header riga asse
             let html = `<div class="wa-tl">`;
             html += `<div class="wa-row wa-axis">`;
             html += `<div class="wa-label">${waTr('int.date', 'Data')}<small>${waFmtDate(minD)} → ${waFmtDate(maxD)}</small></div>`;
@@ -3599,7 +3590,6 @@
                 html += `<div class="wa-grid" style="left:${p}%"></div>`;
                 html += `<div class="wa-axis-tick" style="left:${p}%">${waFmtDate(t)}</div>`;
             });
-            // today line
             const today = new Date();
             if (today >= minD && today <= maxD) {
                 const p = pct(today);
@@ -3607,7 +3597,6 @@
             }
             html += `</div></div>`;
 
-            // bande
             if (bands.size === 0) {
                 html += `<div class="wa-empty">${waTr('int.walletassist.empty', 'Nessuna operazione nel periodo selezionato')}</div>`;
             } else {
@@ -3618,14 +3607,12 @@
                     html += `<div class="wa-row">`;
                     html += `<div class="wa-label">${waEsc(label)}<small>${waEsc(sub)}</small></div>`;
                     html += `<div class="wa-track">`;
-                    // griglia
                     ticks.forEach(t => {
                         html += `<div class="wa-grid" style="left:${pct(t)}%"></div>`;
                     });
                     if (!band.events.length) {
                         html += `<div class="wa-band-empty">—</div>`;
                     } else {
-                        // gestione sovrapposizioni: raggruppa per data
                         const byDate = new Map();
                         band.events.forEach(ev => {
                             const dayKey = waFmtDate(ev.date);
@@ -3651,7 +3638,6 @@
             html += `</div>`;
             body.innerHTML = html;
 
-            // tooltip hover
             const tooltip = document.getElementById('wa-tooltip');
             body.querySelectorAll('.wa-pill').forEach(pill => {
                 pill.addEventListener('mouseenter', (e) => {
