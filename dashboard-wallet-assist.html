@@ -4,7 +4,7 @@
 <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Wallet Assist 0.7</title>
+    <title>Wallet Assist 1.1</title>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
@@ -1703,6 +1703,15 @@
             applyFiltersAndSave();
         }
 
+        // Sincronizza bidirezionalmente gli input data dell'header e del pannello filtri
+        function syncDateInputs(sourceId, targetId) {
+            const src = document.getElementById(sourceId);
+            const dst = document.getElementById(targetId);
+            if (src && dst && dst.value !== src.value) {
+                dst.value = src.value;
+            }
+        }
+
         // ========== FILTER & ACCOUNTS ==========
         let accountsSortCol = 'description';
         let accountsSortDir = 'asc';
@@ -2053,6 +2062,7 @@
                 if (!loaded.Account) loaded.Account = { list: [] };
 
                 filterData = loaded;
+                walletAdvice = null; // Forza ricaricamento advice con il nuovo filtro
                 waZoomLevel = 0; // Reset zoom
                 await _afterFilterLoaded_mergeAccounts();
                 syncSelectedAccountsFromFilter();
@@ -2359,6 +2369,7 @@
 
                     if (responseData.status === 'ok') {
                         localStorage.setItem('lastFilter', filterDataString);
+                        walletAdvice = null;
                         waZoomLevel = 0; // Reset zoom
 
                         const applyBtn = document.getElementById('apply-filters');
@@ -3455,11 +3466,48 @@
             return p;
         }
 
+        function waGetActiveDates() {
+            const hds = document.getElementById('header-date-start')?.value;
+            const hde = document.getElementById('header-date-end')?.value;
+            const ds = document.getElementById('date-start')?.value;
+            const de = document.getElementById('date-end')?.value;
+
+            const f = (filterData && filterData.Filter) ? filterData.Filter : {};
+            const today = new Date();
+            const defaultEnd = today.toISOString().substring(0, 10);
+            const defaultStart = today.getFullYear() + '-01-01';
+
+            const date_start = ds || hds || f.date_start || defaultStart;
+            const date_end = de || hde || f.date_end || defaultEnd;
+
+            return { date_start, date_end };
+        }
+
+        function waBuildAdviceFilter() {
+            const { date_start, date_end } = waGetActiveDates();
+
+            const baseFilter = (filterData && typeof filterData === 'object')
+                ? JSON.parse(JSON.stringify(filterData))
+                : {};
+
+            if (!baseFilter.Filter || typeof baseFilter.Filter !== 'object') {
+                baseFilter.Filter = {};
+            }
+
+            baseFilter.Filter.date_start = date_start;
+            baseFilter.Filter.date_end = date_end;
+            baseFilter.date_start = date_start;
+            baseFilter.date_end = date_end;
+
+            return JSON.stringify(baseFilter);
+        }
+
         function waLoadAdvice() {
             if (walletAdvice !== null) return Promise.resolve();
             if (walletAdviceInflight) return walletAdviceInflight;
             walletAdviceInflight = (async () => {
                 try {
+                    const filterString = waBuildAdviceFilter();
                     const resp = await fetch(`${API_URL_MARKET}/getadvice`, {
                         method: 'POST',
                         headers: { 'Content-Type': 'application/json' },
@@ -3467,7 +3515,7 @@
                             username: credentials.username || '',
                             token: credentials.token || '',
                             language: credentials.language || 'it_IT',
-                            filter: JSON.stringify(filterData || {}),
+                            filter: filterString,
                             code: ''
                         })
                     });
@@ -3531,6 +3579,7 @@
                 })
             ]);
             if (run !== walletRunId) return;
+            setStatus('');
             renderWalletAssist();
         }
 
@@ -3955,6 +4004,19 @@
         // ========== INIT ==========
         (async function init() {
             if (!checkAuthentication()) return;
+
+            const hds = document.getElementById('header-date-start');
+            const hde = document.getElementById('header-date-end');
+            const ds = document.getElementById('date-start');
+            const de = document.getElementById('date-end');
+            if (hds) hds.addEventListener('change', () => syncDateInputs('header-date-start', 'date-start'));
+            if (hde) hde.addEventListener('change', () => syncDateInputs('header-date-end', 'date-end'));
+            if (ds) ds.addEventListener('change', () => syncDateInputs('date-start', 'header-date-start'));
+            if (de) de.addEventListener('change', () => syncDateInputs('date-end', 'header-date-end'));
+
+            const applyBtn = document.getElementById('apply-filters');
+            if (applyBtn) applyBtn.addEventListener('click', applyFiltersAndSave);
+
             await loadTranslations(credentials.language || 'it_IT');
             updatePageTranslations();
             await initializeLanguages();
