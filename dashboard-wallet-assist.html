@@ -4,7 +4,7 @@
 <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Wallet Assist 1.1</title>
+    <title>Wallet Assist 0.8</title>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
@@ -729,46 +729,55 @@
         }
 
         .wa-pill:hover {
-            transform: translateY(-1px) scale(1.15);
+            transform: translateY(-1px) scale(1.1);
             z-index: 10;
             box-shadow: 0 6px 14px rgba(0, 0, 0, .28);
         }
 
-        /* STILI PER I TRIANGOLI (SENZA SFONDO) */
+        /* STILI NEGOZIAZIONI: ID STRUMENTO SOTTOLINEATO */
         .wa-pill.trade.buy,
         .wa-pill.trade.sell,
         .wa-pill.trade.other {
-            background: transparent !important;
+            background: rgba(255, 255, 255, 0.9) !important;
             border: none !important;
             box-shadow: none !important;
-            font-size: 16px;
-            padding: 0;
-            width: 20px;
+            font-size: 11px;
+            font-weight: 700;
+            font-style: normal;
+            letter-spacing: .3px;
+            padding: 1px 4px;
             height: 20px;
+            border-radius: 2px;
+            white-space: nowrap;
             display: inline-flex;
             justify-content: center;
             align-items: center;
+            border-bottom: 2px solid !important;
         }
 
         .wa-pill.trade.buy {
             color: #2e7d32 !important;
+            border-bottom-color: #2e7d32 !important;
         }
 
         .wa-pill.trade.sell {
             color: #d32f2f !important;
+            border-bottom-color: #d32f2f !important;
         }
 
         .wa-pill.trade.other {
-            color: #9e9e9e !important;
+            color: #666666 !important;
+            border-bottom-color: #9e9e9e !important;
         }
 
+        /* STILI ADVICE: RETTANGOLO CON DENTRO ID STRUMENTO */
         .wa-pill.advice {
             display: inline-flex;
             align-items: center;
             justify-content: center;
             height: 22px;
-            padding: 0 8px;
-            border-radius: 11px;
+            padding: 0 6px;
+            border-radius: 3px;
             font-size: 11px;
             font-weight: 700;
             letter-spacing: .3px;
@@ -1189,8 +1198,8 @@
                 <button class="logout-btn" onclick="location.reload()" id="updateBtn">
                     <i class="fa fa-refresh"></i> <span id="updateText">Aggiorna</span>
                 </button>
-                <button class="close-btn" onclick="logout()">
-                    <i class="fa fa-sign-out"></i> <span id="logoutText">Logout</span>
+                <button class="close-btn" onclick="closeWindow()">
+                    <i class="fa fa-times"></i> <span id="closeText">Chiudi</span>
                 </button>
             </div>
         </div>
@@ -1314,10 +1323,6 @@
                             <button onclick="waZoomReset()" title="Ripristina vista iniziale"
                                 style="padding:4px 8px; margin:0; font-size:12px; background:#555; border-color:#555;">
                                 <i class="fa fa-undo"></i> Default
-                            </button>
-                            <button onclick="refreshWalletAssist(true)"
-                                style="padding:4px 12px; margin:0; font-size:12px;">
-                                <i class="fa fa-sync-alt"></i> <span id="waRefreshText">Aggiorna</span>
                             </button>
                         </div>
                     </div>
@@ -1532,7 +1537,7 @@
                 'sessionInvalidMsg': 'int.session.expired',
                 'backToLoginBtn': 'int.back.to.login',
                 'reportsLoading': 'int.loading.reports',
-                'logoutText': 'int.logout',
+                'closeText': 'int.close',
                 'selectAllText': 'int.selectall',
                 'deselectAllText': 'int.deselectall',
                 'profitabilityGraphText': 'int.graph',
@@ -1543,12 +1548,6 @@
                 if (!el) return;
                 const t = getTranslation(map[id]);
                 if (t !== map[id]) el.textContent = t;
-            });
-
-            const waLegend = { waRefreshText: ['int.update', 'Aggiorna'] };
-            Object.keys(waLegend).forEach(id => {
-                const el = document.getElementById(id);
-                if (el) el.textContent = waTr(waLegend[id][0], waLegend[id][1]);
             });
 
             const title = getTranslation('int.wallet.assist');
@@ -3009,35 +3008,15 @@
             tr.classList.add('selected');
         }
 
-        // ========== LOGOUT ==========
-        async function logout() {
-            const performLocalLogout = () => {
-                localStorage.clear();
-                window.location.href = 'login.html';
-            };
-
-            try {
-                const payload = {
-                    username: credentials.username || "",
-                    token: credentials.token || "",
-                    language: credentials.language || "",
-                    filter: credentials.filter || "",
-                    code: ""
-                };
-
-                await fetch(`${API_URL}/logout`, {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify(payload)
-                }).catch(err => {
-                    console.warn('Network or CORS error during logout:', err);
-                    return { ok: false };
-                });
-
-                performLocalLogout();
-            } catch (error) {
-                console.error('Logout script error:', error);
-                performLocalLogout();
+        // ========== CLOSE WINDOW ==========
+        function closeWindow() {
+            window.close();
+            if (!window.closed) {
+                if (window.history.length > 1) {
+                    window.history.back();
+                } else {
+                    window.location.href = 'about:blank';
+                }
             }
         }
 
@@ -3508,6 +3487,9 @@
             walletAdviceInflight = (async () => {
                 try {
                     const filterString = waBuildAdviceFilter();
+                    const codePayload = JSON.stringify({
+                        advice: ["advice@buy", "advice@sell"]
+                    });
                     const resp = await fetch(`${API_URL_MARKET}/getadvice`, {
                         method: 'POST',
                         headers: { 'Content-Type': 'application/json' },
@@ -3516,7 +3498,7 @@
                             token: credentials.token || '',
                             language: credentials.language || 'it_IT',
                             filter: filterString,
-                            code: ''
+                            code: codePayload
                         })
                     });
                     if (!resp.ok) throw new Error('HTTP ' + resp.status);
@@ -3534,6 +3516,7 @@
             })();
             return walletAdviceInflight;
         }
+
 
         async function waPool(items, n, fn) {
             let i = 0;
@@ -3937,23 +3920,21 @@
             // Gestione sovrapposizioni (stacking verticale)
             let lastPct = -10;
             let stackLevel = 0;
-            const maxStackLevels = 10;
+            const maxStackLevels = 9;
 
             events.forEach((ev, index) => {
                 const p = pct(ev.date);
 
-                if (p - lastPct < 2.5) {
+                if (p - lastPct < 4.5) {
                     stackLevel = (stackLevel + 1) % maxStackLevels;
                 } else {
                     stackLevel = 0;
                 }
                 lastPct = p;
 
-                const top = 10 + stackLevel * 18;
+                const top = 10 + stackLevel * 24;
                 const cls = `wa-pill ${ev.kind === 'trade' ? 'trade ' + ev.side : 'advice ' + ev.side}`;
-                const sym = ev.kind === 'trade'
-                    ? (ev.side === 'buy' ? '▲' : ev.side === 'sell' ? '▼' : '●')
-                    : '◇';
+                const sym = waEsc(ev.instr || '');
 
                 html += `<i class="${cls}" style="left:${p}%; top:${top}px;" data-idx="${allEvents.indexOf(ev)}">${sym}</i>`;
             });
