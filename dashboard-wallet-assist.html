@@ -4,7 +4,7 @@
 <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Wallet Assist 0.7</title>
+    <title>Wallet Assist 0.1</title>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
@@ -3451,6 +3451,7 @@
 
             const sel = {
                 account, instrument,
+                idInstrument: String(item.id_instrument || item.Ticker || '').trim(),
                 description: item.instrument_description || item.description || '',
                 level, levelYield, currency, instrCurrency
             };
@@ -4048,7 +4049,36 @@
                 pill.addEventListener('mouseleave', () => {
                     tooltip.style.display = 'none';
                 });
+                pill.addEventListener('click', () => {
+                    const ev = allEvents[parseInt(pill.dataset.idx, 10)];
+                    if (!ev) return;
+                    tooltip.style.display = 'none';
+                    waOpenPriceChart(ev);
+                });
             });
+        }
+
+        // Apre l'andamento di mercato dello strumento (stessi parametri del link nella tabella Redditività)
+        function waOpenPriceChart(ev) {
+            let sel = null;
+            if (ev.kind === 'trade') {
+                sel = walletSelection.find(s => s.key === ev.key);
+            } else {
+                const norm = waNormId(ev.instr);
+                sel = walletSelection.find(s => {
+                    const wi = waNormId(s.instrument);
+                    return wi === norm || wi.split('.')[0] === norm || norm.split('.')[0] === wi;
+                });
+            }
+            const idInstrument = (sel && (sel.idInstrument || sel.instrument)) || ev.instr;
+            if (!idInstrument) return;
+            const params = new URLSearchParams();
+            params.set('username', credentials.username || '');
+            params.set('token', credentials.token || '');
+            params.set('language', credentials.language || '');
+            params.set('id_instrument', idInstrument);
+            params.set('currency', localStorage.getItem('currency') || 'EUR');
+            window.open(`dashboard-graph-prices.html?${params.toString()}`, '_blank');
         }
 
         // Funzione globale per gestire il click sui blocchi dei periodi
