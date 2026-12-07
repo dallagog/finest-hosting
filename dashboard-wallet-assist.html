@@ -4,7 +4,7 @@
 <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Wallet Assist 0.1</title>
+    <title>Wallet Assist 0.3</title>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
@@ -769,6 +769,12 @@
             content: '\2022';
         }
 
+        /* GAIN: stella pitagorica (pentagramma) gialla */
+        .wa-pill.gain::before {
+            content: '\2605';
+            font-size: 11px;
+        }
+
         /* OPERAZIONI ESEGUITE: pillola piena, testo bianco, bordo bianco per separarsi dalle vicine */
         .wa-pill.trade {
             color: #fff !important;
@@ -803,6 +809,17 @@
             background: #fde7e7;
             border-color: #d32f2f;
             color: #9c1c1c;
+        }
+
+        .wa-pill.advice.gain {
+            background: #fff6bf;
+            border-color: #e6b800;
+            color: #7a5c00;
+        }
+
+        .wa-pill.advice.gain::before {
+            color: #f5c400;
+            text-shadow: 0 0 1px #b8860b, 0 0 1px #b8860b;
         }
 
         .wa-pill:hover {
@@ -1320,6 +1337,11 @@
                                     <input type="checkbox" id="wa-filter-advice-sell" checked
                                         onchange="renderWalletAssist()">
                                     Advice Sell
+                                </label>
+                                <label title="Mostra/Nascondi Advice Gain">
+                                    <input type="checkbox" id="wa-filter-advice-gain" checked
+                                        onchange="renderWalletAssist()">
+                                    <span style="color:#e6b800;">&#9733;</span> Advice Gain
                                 </label>
                             </div>
                             <div class="wa-breadcrumb" id="wa-breadcrumb">
@@ -3414,6 +3436,7 @@
 
         function waAdviceSide(a) {
             const s = String(a.advice_op || a.advice || a.side || a.operation || a.type || a.advice_type || '').toLowerCase();
+            if (s.includes('gain')) return 'gain';
             // Riconoscimento di 'down' (sell) e 'up' (buy)
             if (s.includes('sell') || s.includes('down') || s === 's' || s === 'v') return 'sell';
             if (s.includes('buy') || s.includes('up') || s === 'b' || s === 'a') return 'buy';
@@ -3546,7 +3569,7 @@
                 try {
                     const filterString = waBuildAdviceFilter();
                     const codePayload = JSON.stringify({
-                        advice: ["advice@buy", "advice@sell"]
+                        advice: ["advice@buy", "advice@sell", "advice@gain"]
                     });
                     const resp = await fetch(`${API_URL_MARKET}/getadvice`, {
                         method: 'POST',
@@ -3679,10 +3702,17 @@
 
             } else {
                 const a = ev.raw;
-                head = `<b>Advice ${ev.side === 'buy' ? 'BUY' : 'SELL'}</b>`;
+                head = ev.side === 'gain'
+                    ? `<b><span style="color:#f5c400;">&#9733;</span> Advice GAIN</b>`
+                    : `<b>Advice ${ev.side === 'buy' ? 'BUY' : 'SELL'}</b>`;
                 addRow(waTr('int.date', 'Data'), waFmtDate(ev.date));
                 addRow(waTr('int.instrument', 'Strumento'), ev.instr);
                 if (a.price_end !== undefined && a.price_end !== null) addRow(waTr('int.price', 'Prezzo'), waFmtNum(a.price_end));
+                if (ev.side === 'gain') {
+                    if (a.buy_date) addRow('Data buy', a.buy_date);
+                    if (a.buy_price !== undefined && a.buy_price !== null) addRow('Prezzo buy', waFmtNum(a.buy_price));
+                    if (a.gain_pct !== undefined && a.gain_pct !== null) addRow('Rendimento', `+${waFmtNum(a.gain_pct)} %`, true);
+                }
                 if (a.forza !== undefined && a.forza !== null) addRow('Forza', waFmtNum(a.forza));
                 const mk = a.code_market || a.id_market;
                 if (mk) addRow(waTr('int.market', 'Mercato'), waTr('dom.code_market:' + mk, mk));
@@ -3817,6 +3847,7 @@
             const showTrades = document.getElementById('wa-filter-trades')?.checked ?? true;
             const showAdviceBuy = document.getElementById('wa-filter-advice-buy')?.checked ?? true;
             const showAdviceSell = document.getElementById('wa-filter-advice-sell')?.checked ?? true;
+            const showAdviceGain = document.getElementById('wa-filter-advice-gain')?.checked ?? true;
 
             walletSelection.forEach(sel => {
                 const cached = walletTradeCache.get(sel.key);
@@ -3874,6 +3905,7 @@
 
                     if (side === 'buy' && !showAdviceBuy) return;
                     if (side === 'sell' && !showAdviceSell) return;
+                    if (side === 'gain' && !showAdviceGain) return;
 
                     // Usa PRIORITARIAMENTE date_advice
                     let dStr = raw.date_advice;

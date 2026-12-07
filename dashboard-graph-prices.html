@@ -4,7 +4,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Market Trend 0.1</title>
+    <title>Market Trend 0.3</title>
     <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
     <link rel="icon" type="image/png" href="images/icon-finest.png">
@@ -1447,7 +1447,7 @@
             }
         };
 
-        // Estrae i consigli validi (buy / sell) per una data dalla sezione "trade_advice"
+        // Estrae i consigli validi (buy / sell / gain) per una data dalla sezione "trade_advice"
         function getAdviceTypes(dateKey) {
             const raw = tradeAdviceRaw ? tradeAdviceRaw[dateKey] : null;
             if (!raw) return [];
@@ -1455,8 +1455,8 @@
             const out = [];
             list.forEach(it => {
                 const val = (it && typeof it === 'object') ? it.advice : it;
-                const a = String(val || '').trim().toLowerCase();
-                if ((a === 'buy' || a === 'sell') && !out.includes(a)) out.push(a);
+                const a = String(val || '').trim().toLowerCase().replace(/^advice@/, '');
+                if ((a === 'buy' || a === 'sell' || a === 'gain') && !out.includes(a)) out.push(a);
             });
             return out;
         }
@@ -1521,7 +1521,51 @@
             ctx.restore();
         }
 
-        // Trade advice: carrello verde = buy, carrello rosso = sell.
+        // Stella pitagorica (pentagramma) gialla in un badge tondo: advice@gain.
+        // (cx, cy) = centro del badge, r = raggio.
+        function drawGainStarBadge(ctx, cx, cy, r) {
+            ctx.save();
+
+            // Badge tondo con sfumatura e ombra morbida (stesso stile dei carrelli)
+            ctx.shadowColor = 'rgba(0, 0, 0, 0.35)';
+            ctx.shadowBlur = 6;
+            ctx.shadowOffsetX = 0;
+            ctx.shadowOffsetY = 3;
+            const grad = ctx.createRadialGradient(cx - r * 0.35, cy - r * 0.4, r * 0.1, cx, cy, r);
+            grad.addColorStop(0, '#5a5a6e');
+            grad.addColorStop(1, '#22222e');
+            ctx.beginPath();
+            ctx.arc(cx, cy, r, 0, Math.PI * 2);
+            ctx.fillStyle = grad;
+            ctx.fill();
+            ctx.shadowColor = 'transparent';
+
+            // Pentagramma: 5 vertici su circonferenza, uniti saltandone uno (0-2-4-1-3-0).
+            // Riempito con regola "nonzero" -> stella piena con il pentagono interno.
+            const R = r * 0.78;
+            const pts = [];
+            for (let k = 0; k < 5; k++) {
+                const ang = -Math.PI / 2 + k * (2 * Math.PI / 5);
+                pts.push([cx + R * Math.cos(ang), cy + R * Math.sin(ang)]);
+            }
+            const order = [0, 2, 4, 1, 3];
+            ctx.beginPath();
+            order.forEach((idx, i) => {
+                const [px, py] = pts[idx];
+                if (i === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+            });
+            ctx.closePath();
+            ctx.fillStyle = '#FFD700';
+            ctx.fill('nonzero');
+            ctx.lineWidth = 1.2;
+            ctx.lineJoin = 'miter';
+            ctx.strokeStyle = '#b8860b';
+            ctx.stroke();
+
+            ctx.restore();
+        }
+
+        // Trade advice: carrello verde = buy, carrello rosso = sell, stella gialla = gain.
         // Il carrello e' disegnato in alto nel grafico, sulla verticale della data
         // e sotto i pallini degli eventi.
         const TRADE_ADVICE_RADIUS = 16;
@@ -1555,9 +1599,10 @@
 
                     const spread = R + 2;
                     advices.forEach((a, i) => {
-                        let cx = xBase + (advices.length > 1 ? (i === 0 ? -spread : spread) : 0);
+                        let cx = xBase + (i - (advices.length - 1) / 2) * 2 * spread;
                         cx = Math.min(Math.max(cx, chartArea.left + R), chartArea.right - R);   // resta nel grafico
-                        drawCartBadge(ctx, cx, cy, R, a);
+                        if (a === 'gain') drawGainStarBadge(ctx, cx, cy, R);
+                        else drawCartBadge(ctx, cx, cy, R, a);
                     });
                 });
                 ctx.restore();
@@ -2455,7 +2500,9 @@
                                     }
                                     if (document.getElementById('layer-trade-advice')?.checked) {
                                         getAdviceTypes(context[0].chart.data.labels[index]).forEach(a => {
-                                            lines.push(a === 'buy' ? '🛒🟢 Advice: BUY' : '🛒🔴 Advice: SELL');
+                                            lines.push(a === 'buy' ? '🛒🟢 Advice: BUY'
+                                                : a === 'sell' ? '🛒🔴 Advice: SELL'
+                                                    : '⭐ Advice: GAIN');
                                         });
                                     }
                                     const shortDS = context[0].chart.data.datasets.find(ds => ds.label === 'Short (%)');
