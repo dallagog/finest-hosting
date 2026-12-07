@@ -4,7 +4,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Market Trend 0.3</title>
+    <title>Market Trend 0.1</title>
     <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
     <link rel="icon" type="image/png" href="images/icon-finest.png">
@@ -1447,6 +1447,39 @@
             }
         };
 
+        // Normalizza "trade_advice" in una mappa { 'YYYY-MM-DD': [record, ...] }.
+        // La data di riferimento è date_advice. Accetta sia un array di record
+        // sia un oggetto già indicizzato per data (o con record annidati).
+        function normalizeTradeAdvice(raw) {
+            const out = {};
+            const toKey = (d) => String(d || '').trim().slice(0, 10);
+            const push = (rec, fallbackDate) => {
+                if (rec === null || rec === undefined) return;
+                const key = toKey((rec && typeof rec === 'object' && rec.date_advice) || fallbackDate);
+                if (!key) return;
+                (out[key] = out[key] || []).push(rec);
+            };
+            if (Array.isArray(raw)) {
+                raw.forEach(rec => push(rec, null));
+            } else if (raw && typeof raw === 'object') {
+                Object.entries(raw).forEach(([k, v]) => {
+                    (Array.isArray(v) ? v : [v]).forEach(rec => push(rec, k));
+                });
+            }
+            return out;
+        }
+
+        // Record completo del consiglio di tipo "type" per una data (per il tooltip)
+        function getAdviceRecord(dateKey, type) {
+            const raw = tradeAdviceRaw ? tradeAdviceRaw[dateKey] : null;
+            if (!raw) return null;
+            const list = Array.isArray(raw) ? raw : [raw];
+            return list.find(it => {
+                const val = (it && typeof it === 'object') ? it.advice : it;
+                return String(val || '').trim().toLowerCase().replace(/^advice@/, '') === type;
+            }) || null;
+        }
+
         // Estrae i consigli validi (buy / sell / gain) per una data dalla sezione "trade_advice"
         function getAdviceTypes(dateKey) {
             const raw = tradeAdviceRaw ? tradeAdviceRaw[dateKey] : null;
@@ -1532,8 +1565,8 @@
             ctx.shadowOffsetX = 0;
             ctx.shadowOffsetY = 3;
             const grad = ctx.createRadialGradient(cx - r * 0.35, cy - r * 0.4, r * 0.1, cx, cy, r);
-            grad.addColorStop(0, '#5a5a6e');
-            grad.addColorStop(1, '#22222e');
+            grad.addColorStop(0, '#6a6a80');
+            grad.addColorStop(1, '#2a2a38');
             ctx.beginPath();
             ctx.arc(cx, cy, r, 0, Math.PI * 2);
             ctx.fillStyle = grad;
@@ -1738,11 +1771,7 @@
                     volumeDataRaw = {};
                 }
 
-                if (jsonResponse.trade_advice && typeof jsonResponse.trade_advice === 'object') {
-                    tradeAdviceRaw = jsonResponse.trade_advice;
-                } else {
-                    tradeAdviceRaw = {};
-                }
+                tradeAdviceRaw = normalizeTradeAdvice(jsonResponse.trade_advice);
 
                 trendDataRaw.sort((a, b) => new Date(a.date_start || a.date) - new Date(b.date_start || b.date));
 
@@ -2499,10 +2528,23 @@
                                         }
                                     }
                                     if (document.getElementById('layer-trade-advice')?.checked) {
-                                        getAdviceTypes(context[0].chart.data.labels[index]).forEach(a => {
+                                        const advDate = context[0].chart.data.labels[index];
+                                        getAdviceTypes(advDate).forEach(a => {
                                             lines.push(a === 'buy' ? '🛒🟢 Advice: BUY'
                                                 : a === 'sell' ? '🛒🔴 Advice: SELL'
                                                     : '⭐ Advice: GAIN');
+                                            if (a === 'gain') {
+                                                const rec = getAdviceRecord(advDate, 'gain');
+                                                if (rec && typeof rec === 'object') {
+                                                    if (rec.gain_pct !== undefined && rec.gain_pct !== null) {
+                                                        const g = parseValue(rec.gain_pct);
+                                                        lines.push(`  • Gain: ${g >= 0 ? '+' : ''}${g.toFixed(2)}%`);
+                                                    }
+                                                    if (rec.buy_date) lines.push(`  • Buy date: ${rec.buy_date}`);
+                                                    if (rec.buy_price !== undefined && rec.buy_price !== null) lines.push(`  • Buy price: ${parseValue(rec.buy_price).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 4 })}`);
+                                                    if (rec.price_end !== undefined && rec.price_end !== null) lines.push(`  • Price: ${parseValue(rec.price_end).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 4 })}`);
+                                                }
+                                            }
                                         });
                                     }
                                     const shortDS = context[0].chart.data.datasets.find(ds => ds.label === 'Short (%)');
