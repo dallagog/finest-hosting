@@ -347,8 +347,6 @@
             display: block;
         }
 
-
-
         /* Messages */
         .message {
             padding: 15px;
@@ -545,22 +543,18 @@
 
         .data-table tbody tr:nth-child(even) {
             background-color: #f9f9f9;
-            /* Grigio chiaro */
         }
 
         .data-table tbody tr:nth-child(odd) {
             background-color: #ffffff;
-            /* Bianco */
         }
 
         .data-table tbody tr:hover {
             background: #f0f0f0 !important;
-            /* Grigio più scuro al passaggio del mouse */
         }
 
         .data-table tbody tr.selected {
             background: #e0e0e0 !important;
-            /* Grigio per riga selezionata */
             border-left: 3px solid #000;
         }
 
@@ -595,7 +589,7 @@
             margin-right: 5px;
         }
 
-        /* Stili per l'elenco rapporti (non table ma simile) */
+        /* Stili per l'elenco rapporti */
         #reports-list table {
             width: 100%;
             border-collapse: collapse;
@@ -607,12 +601,10 @@
 
         #reports-list table tbody tr:nth-child(even) {
             background-color: #f9f9f9;
-            /* Grigio chiaro */
         }
 
         #reports-list table tbody tr:nth-child(odd) {
             background-color: #ffffff;
-            /* Bianco */
         }
 
         #reports-list table tbody tr:hover {
@@ -980,7 +972,6 @@
                             style="padding:4px 14px; margin:0; font-size:12px; line-height:1.4;">
                             <i class="fa fa-check"></i> <span id="headerApplyText">Applica</span>
                         </button>
-                        <!-- Pulsante Andamentale spostato qui -->
                         <button onclick="openTrendGraph()"
                             style="padding:4px 14px; margin:0; font-size:12px; line-height:1.4;">
                             <i class="fa fa-line-chart"></i> <span id="trendTextHeader">Andamentale</span>
@@ -1072,8 +1063,6 @@
                                 <input type="checkbox" id="expand-details" onchange="renderTable()">
                                 <span id="expandLabel">Espandi</span>
                             </label>
-
-                            <!-- Pulsante Andamentale RIMOSSO da qui -->
                         </div>
 
                         <button id="graphBtn" onclick="openGraphNewWindow('portfolio')">
@@ -1106,8 +1095,6 @@
                 </div>
             </div>
 
-
-
             <div id="profitability-section" class="collapsible-container" style="display:none;">
                 <div class="collapsible-header" onclick="toggleCollapsible(this)">
                     <h2 id="profitabilityTableTitle">Redditività</h2>
@@ -1116,7 +1103,8 @@
                 <div class="collapsible-content">
                     <div class="portfolio-controls">
                         <div class="grouping-container">
-                            <label for="profitability-grouping-select">Raggruppa per:</label>
+                            <label for="profitability-grouping-select" id="profitability-grouping-label">Raggruppa
+                                per:</label>
                             <select id="profitability-grouping-select" onchange="onProfitabilityGroupingChange()">
                                 <option value="">Nessun raggruppamento</option>
                             </select>
@@ -1126,8 +1114,6 @@
                                     onchange="renderProfitabilityTable()">
                                 <span id="expandProfitabilityLabel">Espandi</span>
                             </label>
-
-                            <!-- Pulsante Andamentale RIMOSSO da qui -->
                         </div>
                         <button id="profitabilityGraphBtn" onclick="openGraphNewWindow('profitability')">
                             <i class="fa fa-bar-chart"></i> <span id="profitabilityGraphText">Graph</span>
@@ -1148,8 +1134,6 @@
                     </div>
                 </div>
             </div>
-
-
         </div>
     </div>
 
@@ -1201,6 +1185,29 @@
         let showHistorical = false;
         let trendData = [];
 
+        // ========== HELPER ORDINAMENTO UNIVERSALE ==========
+        function compareSortValues(valA, valB, direction) {
+            const isEmptyA = valA === null || valA === undefined || valA === '';
+            const isEmptyB = valB === null || valB === undefined || valB === '';
+            if (isEmptyA && isEmptyB) return 0;
+            // I valori vuoti/null vanno sempre in fondo indipendentemente da asc/desc
+            if (isEmptyA) return 1;
+            if (isEmptyB) return -1;
+
+            const numA = typeof valA === 'number' ? valA : parseFloat(String(valA).replace(',', '.'));
+            const numB = typeof valB === 'number' ? valB : parseFloat(String(valB).replace(',', '.'));
+
+            if (!isNaN(numA) && !isNaN(numB) && typeof valA !== 'boolean' && typeof valB !== 'boolean') {
+                return direction === 'asc' ? numA - numB : numB - numA;
+            }
+
+            const strA = String(valA).toLowerCase();
+            const strB = String(valB).toLowerCase();
+            if (strA < strB) return direction === 'asc' ? -1 : 1;
+            if (strA > strB) return direction === 'asc' ? 1 : -1;
+            return 0;
+        }
+
         // ========== OPERATIONS / SECTOR SELECTOR ==========
         async function openTradeOperations() {
             try {
@@ -1222,7 +1229,6 @@
                 selectLabel.textContent = getTranslation('int.select.sector.prompt') || 'Scegli il settore dell\'account:';
                 selectPlaceholder.textContent = getTranslation('int.select.option') || 'Seleziona...';
 
-                // Clear previous options except placeholder
                 while (sectorSelect.options.length > 1) {
                     sectorSelect.remove(1);
                 }
@@ -1276,11 +1282,9 @@
             const u = credentials.username || localStorage.getItem('username');
             const t = credentials.token || localStorage.getItem('token');
             const l = credentials.language || localStorage.getItem('language') || 'it_IT';
-            // Get currency from text content or localStorage as fallback
             let c = localStorage.getItem('currency') || 'EUR';
             const currencyDisplay = document.getElementById('currencyDisplay');
             if (currencyDisplay && currencyDisplay.textContent && currencyDisplay.textContent !== '-') {
-                // Try to extract currency code (e.g. from "🇮🇹 EUR")
                 const parts = currencyDisplay.textContent.split(' ');
                 c = parts.length > 1 ? parts[1] : parts[0];
             }
@@ -1311,13 +1315,11 @@
             }
 
             if (filename) {
-                // Remove any existing grouping param just in case
                 params.delete('grouping');
                 if (groupingValue) {
                     params.append('grouping', groupingValue);
                 }
 
-                // Add selected accounts to filter
                 if (selectedAccounts && selectedAccounts.length > 0) {
                     params.append('accounts', selectedAccounts.join(','));
                 }
@@ -1325,7 +1327,6 @@
                 window.open(`${filename}?${params.toString()}`, '_blank');
             }
         }
-        // ========================================
 
         // ========== TRANSLATION SYSTEM ==========
         async function loadLanguageManifest() {
@@ -1337,7 +1338,6 @@
                 if (manifest.portfolio && Array.isArray(manifest.portfolio)) portfolioColumns = manifest.portfolio;
                 if (manifest.portfolio_yield && Array.isArray(manifest.portfolio_yield)) profitabilityColumns = manifest.portfolio_yield;
 
-                // Load domine.json
                 try {
                     const domResponse = await fetch('lang/domine.json');
                     if (domResponse.ok) {
@@ -1441,7 +1441,6 @@
                 }
             });
 
-            // Special HTML Elements
             const logoutText = getTranslation('int.logout');
             if (logoutText !== 'int.logout') document.getElementById('logoutText').textContent = logoutText;
 
@@ -1450,8 +1449,10 @@
             if (elUpdate) elUpdate.textContent = updateText;
 
             const downloadPdfText = getTranslation('int.download.pdf');
-            if (downloadPdfText !== 'int.download.pdf') document.getElementById('downloadPdfText').textContent =
-                downloadPdfText
+            if (downloadPdfText !== 'int.download.pdf') {
+                const dlEl = document.getElementById('downloadPdfText');
+                if (dlEl) dlEl.textContent = downloadPdfText;
+            }
 
             const selectAllText = getTranslation('int.selectall');
             if (selectAllText !== 'int.selectall') document.getElementById('selectAllText').textContent = selectAllText;
@@ -1460,25 +1461,26 @@
             if (deselectAllText !== 'int.deselectall') document.getElementById('deselectAllText').textContent =
                 deselectAllText;
 
-            // Explicitly requested translations
             const groupingLabel = document.getElementById('grouping-label-dashboard');
             if (groupingLabel) groupingLabel.textContent = getTranslation('int.groupby');
+
+            const profGroupingLabel = document.getElementById('profitability-grouping-label');
+            if (profGroupingLabel) profGroupingLabel.textContent = getTranslation('int.groupby');
 
             const graphSpan = document.getElementById('graphText');
             if (graphSpan) graphSpan.textContent = getTranslation('int.graph');
             const profitabilityGraphText = document.getElementById('profitabilityGraphText');
             if (profitabilityGraphText) profitabilityGraphText.textContent = getTranslation('int.graph');
 
-            let el; // Declare el once for reuse
+            let el;
 
             if (el = document.getElementById('createAccountText')) el.textContent = getTranslation('int.newaccount');
             if (el = document.getElementById('operationsText')) el.textContent = getTranslation('int.operation');
             if (el = document.getElementById('generatePdfText')) el.textContent = getTranslation('int.pdf.report');
             if (el = document.getElementById('trendText')) el.textContent = getTranslation('int.trend');
-            // Aggiorna anche il testo del pulsante Andamentale nell'header
             const trendHeaderEl = document.getElementById('trendTextHeader');
             if (trendHeaderEl) trendHeaderEl.textContent = getTranslation('int.trend');
-            // Pulsante Wallet Assist (int.wallet.assist)
+
             const walletAssistLabel = getTranslation('int.wallet.assist');
             if (walletAssistLabel !== 'int.wallet.assist') {
                 ['walletAssistText', 'walletAssistTextHeader'].forEach(id => {
@@ -1550,8 +1552,6 @@
             const btnText = document.getElementById('historicalText');
 
             if (showHistorical) {
-                // Mostro tutto - cambio label a traduzione di "int.withquantity"
-                // Sfondo nero e testo bianco
                 btn.classList.add('active');
                 btn.style.backgroundColor = '#000000';
                 btn.style.color = '#ffffff';
@@ -1561,7 +1561,6 @@
                     btnText.style.color = '#ffffff';
                 }
             } else {
-                // Nascondo zero - cambio label a traduzione di "int.historical"
                 btn.classList.remove('active');
                 btn.style.backgroundColor = '';
                 btn.style.color = '';
@@ -1584,7 +1583,6 @@
                 content.classList.add('active');
                 toggleBtn.textContent = '-';
             }
-            // Show quick-filters bar only when filter section is collapsed
             const quickFilters = document.getElementById('header-quick-filters');
             if (quickFilters && header.closest('#filter-section')) {
                 quickFilters.style.display = content.classList.contains('active') ? 'none' : 'flex';
@@ -1611,8 +1609,6 @@
             credentials.token = token;
             credentials.language = language;
             credentials.filter = filter;
-
-            console.log('Authentication check - credentials set:', { username, token, language, filter });
 
             document.getElementById('usernameDisplay').textContent = username || '-';
             document.getElementById('headerBar').style.display = 'flex';
@@ -1689,7 +1685,6 @@
         }
 
         function applyHeaderFilters() {
-            // Copy header quick-filter dates into the main inputs, then apply
             const hds = document.getElementById('header-date-start');
             const hde = document.getElementById('header-date-end');
             if (hds) document.getElementById('date-start').value = hds.value;
@@ -1717,14 +1712,12 @@
                 function createMenuList(items) {
                     const ul = document.createElement('ul');
 
-                    // Filtro gli item in base a: status ok e corrispondenza ruolo (se specificato)
                     const filteredItems = items.filter(item => {
                         if (item.status !== "ok") return false;
                         if (item.role && item.role.length > 0) {
                             return item.role.includes(userRole);
                         }
-                        return true; // Se non c'è il campo role, l'item è visibile a tutti? 
-                        // O solo se specificato? Seguendo la logica usuale: visibile se non ristretto.
+                        return true;
                     });
 
                     if (filteredItems.length === 0) return null;
@@ -1737,7 +1730,6 @@
                             subUl = createMenuList(item.submenu);
                         }
 
-                        // Se l'item non ha sottomenu validi e non ha una pagina html, lo saltiamo
                         if (!item.html && !subUl) return;
 
                         const link = document.createElement('a');
@@ -1745,18 +1737,15 @@
                         link.textContent = translatedDesc !== item.description ? translatedDesc : item.description;
 
                         if (subUl) {
-                            // Voce con sottomenu: click sull'intera riga apre/chiude
                             li.classList.add('has-submenu');
                             link.href = 'javascript:void(0)';
 
-                            // Indicatore freccia integrato nel link
                             const arrow = document.createElement('span');
                             arrow.className = 'menu-arrow';
                             arrow.textContent = '▶';
                             link.appendChild(arrow);
 
                             li.addEventListener('click', (e) => {
-                                // Se il click è su un link figlio nel sottomenu, non bloccare
                                 if (e.target.closest('.submenu')) return;
                                 e.preventDefault();
                                 li.classList.toggle('open');
@@ -1953,7 +1942,6 @@
 
             selectedAccounts = accountsList.filter(a => a.selected).map(a => a.id_account);
 
-            // Apply sorting
             accountsList.sort((a, b) => {
                 let valA, valB;
                 if (accountsSortCol === 'id_account') {
@@ -2030,7 +2018,6 @@
 
             accountsList.forEach((item, index) => {
                 const tr = document.createElement('tr');
-                // Applica sfondo alternato per l'elenco rapporti
                 tr.style.cssText =
                     `border-bottom: 1px solid #eee; ${index % 2 === 0 ? 'background: #fcfcfc;' : 'background: #f9f9f9;'}`;
 
@@ -2135,26 +2122,18 @@
                 }
 
                 const data = await response.json();
-                console.log('loadFilter - RAW DATA:', data);
 
                 let loaded = null;
 
-                // Caso 1: Dati standard { Filter: ..., Account: ... }
                 if (data && data.Filter) {
-                    console.log('loadFilter - MATCH Caso 1: data.Filter found');
                     loaded = data;
-                }
-                // Caso 2: Dati in sotto-chiave 'filter' (oggetto o stringa)
-                else if (data && data.filter) {
-                    console.log('loadFilter - MATCH Caso 2: data.filter found, type:', typeof data.filter);
+                } else if (data && data.filter) {
                     if (typeof data.filter === 'string') {
                         try {
                             const parsed = JSON.parse(data.filter);
-                            console.log('loadFilter - parsed data.filter string:', parsed);
                             if (parsed.Filter) loaded = parsed;
                             else loaded = { Filter: parsed };
                         } catch (e) {
-                            console.error('loadFilter - Errore parsing data.filter string', e);
                             loaded = data;
                         }
                     } else if (data.filter.Filter) {
@@ -2162,34 +2141,19 @@
                     } else {
                         loaded = data.filter;
                     }
-                }
-                // Caso 3: Dati in sotto-chiave 'data'
-                else if (data.status === 'ok' && data.data) {
-                    console.log('loadFilter - MATCH Caso 3: data.status ok and data.data found');
+                } else if (data.status === 'ok' && data.data) {
                     loaded = data.data;
                 } else {
-                    console.log('loadFilter - MATCH Caso Default: using data as is');
                     loaded = data;
                 }
 
-                console.log('loadFilter - LOADED object BEFORE validation:', loaded);
-
-                // Verifica finale e inizializzazione default se vuoto
                 if (!loaded || typeof loaded !== 'object') {
-                    console.warn('loadFilter - loaded is null or not an object, initializing default');
                     loaded = { Filter: {}, Account: { list: [] } };
                 }
 
-                if (!loaded.Filter) {
-                    console.log('loadFilter - loaded.Filter missing, initializing empty');
-                    loaded.Filter = {};
-                }
-                if (!loaded.Account) {
-                    console.log('loadFilter - loaded.Account missing, initializing empty');
-                    loaded.Account = { list: [] };
-                }
+                if (!loaded.Filter) loaded.Filter = {};
+                if (!loaded.Account) loaded.Account = { list: [] };
 
-                console.log('loadFilter - FINAL normalized object:', loaded);
                 filterData = loaded;
                 await _afterFilterLoaded_mergeAccounts();
                 syncSelectedAccountsFromFilter();
@@ -2199,7 +2163,6 @@
                 await updateUserInfo();
                 updateExpirationSubtitle();
                 updateDateEvaluationInfo();
-                //showMessage(getTranslation('int.filters.loaded') || 'Filtri e account caricati', 'success');
             } catch (error) {
                 console.error('Errore loadFilter', error);
                 showMessage((getTranslation('int.error.loading.filters') || 'Errore nel caricamento dei filtri'), 'error');
@@ -2208,7 +2171,6 @@
 
         function syncSelectedAccountsFromFilter() {
             selectedAccounts = [];
-            // Cerca in Account.list (formato FE_FilterManager) o Filter.accounts (vecchio formato)
             const accountsFilter = filterData?.Account?.list || filterData?.Filter?.accounts || filterData?.Filter?.list;
             if (!Array.isArray(accountsFilter)) return;
 
@@ -2222,40 +2184,30 @@
 
         function populateFilterUI() {
             const f = filterData.Filter || {};
-            console.log('populateFilterUI - current Filter:', f);
 
-            // Calcola i default di data
             const today = new Date();
             const defaultDateEnd = today.toISOString().substring(0, 10);
             const defaultDateStart = today.getFullYear() + '-01-01';
 
-            // Imposta date con fallback ai default
             document.getElementById('date-start').value = f.date_start || defaultDateStart;
             document.getElementById('date-end').value = f.date_end || defaultDateEnd;
-            // Sync header quick-filters date inputs
             const hds = document.getElementById('header-date-start');
             const hde = document.getElementById('header-date-end');
             if (hds) hds.value = f.date_start || defaultDateStart;
             if (hde) hde.value = f.date_end || defaultDateEnd;
 
-            // Popola il dropdown del portafoglio usando domine.json (level_portfolio)
             const portfolioSelect = document.getElementById('portfolio');
             portfolioSelect.innerHTML =
                 `<option value="">${getTranslation('int.select.option') || '-- seleziona --'}</option>`;
 
             const portfolioOptions = [];
-            console.log('populateFilterUI - domineData state:', domineData);
             if (domineData && Array.isArray(domineData.level_portfolio)) {
-                console.log('populateFilterUI - using domineData.level_portfolio');
                 domineData.level_portfolio.forEach(key => {
                     const suffix = key.split(':').pop();
                     const desc = getTranslation(key);
-                    console.log(`populateFilterUI - Adding portfolio option: ${suffix} (${desc})`);
                     portfolioOptions.push({ value: suffix, description: desc || suffix });
                 });
             } else {
-                console.warn('populateFilterUI - domineData.level_portfolio missing, using fallback (translations)');
-                // Fallback se domine.json non è caricato correttamente
                 Object.keys(translations).forEach(key => {
                     if (key.startsWith('dom.account_level_portfolio:')) {
                         const suffix = key.split(':')[1];
@@ -2264,16 +2216,13 @@
                 });
             }
 
-            // Ordina le opzioni per il suffisso
             portfolioOptions.sort((a, b) => a.value.localeCompare(b.value));
 
-            // Aggiungi le opzioni al dropdown
             portfolioOptions.forEach(option => {
                 const opt = document.createElement('option');
                 opt.value = option.value;
                 opt.textContent = option.description;
 
-                // Controlla se questa opzione è già selezionata come default
                 if (Array.isArray(f.portfolio)) {
                     const found = f.portfolio.find(p => p.value === option.value);
                     if (found && (found.selected === true || found.selected === 'True' || found.selected === 'true')) {
@@ -2284,29 +2233,23 @@
                 portfolioSelect.appendChild(opt);
             });
 
-            // Se nessuna opzione è selezionata, usa PMP come default
             if (!portfolioSelect.value) {
                 const pmpOpt = Array.from(portfolioSelect.options).find(o => o.value === 'PMP');
                 if (pmpOpt) pmpOpt.selected = true;
             }
 
-            // Popola il dropdown della redditività usando domine.json (level_yield)
             const profitabilitySelect = document.getElementById('profitability');
             profitabilitySelect.innerHTML =
                 `<option value="">${getTranslation('int.select.option') || '-- seleziona --'}</option>`;
 
             const yieldOptions = [];
             if (domineData && Array.isArray(domineData.level_yield)) {
-                console.log('populateFilterUI - using domineData.level_yield');
                 domineData.level_yield.forEach(key => {
                     const suffix = key.split(':').pop();
                     const desc = getTranslation(key);
-                    console.log(`populateFilterUI - Adding yield option: ${suffix} (${desc})`);
                     yieldOptions.push({ value: suffix, description: desc || suffix });
                 });
             } else {
-                console.warn('populateFilterUI - domineData.level_yield missing, using fallback (translations)');
-                // Fallback se domine.json non è caricato correttamente
                 Object.keys(translations).forEach(key => {
                     if (key.startsWith('dom.account_level_yield:')) {
                         const suffix = key.split(':')[1];
@@ -2315,16 +2258,13 @@
                 });
             }
 
-            // Ordina le opzioni per il suffisso
             yieldOptions.sort((a, b) => a.value.localeCompare(b.value));
 
-            // Aggiungi le opzioni al dropdown
             yieldOptions.forEach(option => {
                 const opt = document.createElement('option');
                 opt.value = option.value;
                 opt.textContent = option.description;
 
-                // Controlla se questa opzione è già selezionata come default
                 if (Array.isArray(f.yield)) {
                     const found = f.yield.find(y => y.value === option.value);
                     if (found && (found.selected === true || found.selected === 'True' || found.selected === 'true')) {
@@ -2335,7 +2275,6 @@
                 profitabilitySelect.appendChild(opt);
             });
 
-            // Se nessuna opzione è selezionata, usa EMVL come default
             if (!profitabilitySelect.value) {
                 const emvlOpt = Array.from(profitabilitySelect.options).find(o => o.value === 'EMVL');
                 if (emvlOpt) emvlOpt.selected = true;
@@ -2425,22 +2364,18 @@
                 const portfolioSelect = document.getElementById('portfolio');
                 const profitabilitySelect = document.getElementById('profitability');
 
-                // Calcola i default di data
                 const today = new Date();
                 const defaultDateEnd = today.toISOString().substring(0, 10);
                 const defaultDateStart = today.getFullYear() + '-01-01';
 
-                // Aggiorna il filtro con i valori correnti
                 if (!filterData.Filter) filterData.Filter = {};
 
                 filterData.Filter.date_start = dateStart || filterData.Filter.date_start || defaultDateStart;
                 filterData.Filter.date_end = dateEnd || filterData.Filter.date_end || defaultDateEnd;
 
-                // Usa l'username dalle credenziali
                 filterData.Filter.username = credentials.username || '';
                 filterData.Filter.language = credentials.language || localStorage.getItem('language') || 'it_IT';
 
-                // Ottieni la valuta
                 let currencyValue = localStorage.getItem('currency') || 'EUR';
                 const currencyDisplay = document.getElementById('currencyDisplay');
                 if (currencyDisplay && currencyDisplay.textContent && currencyDisplay.textContent !== '-') {
@@ -2449,17 +2384,14 @@
                 }
                 filterData.Filter.currency = currencyValue;
 
-                // Mantieni role se esiste
                 if (!filterData.Filter.role) {
                     filterData.Filter.role = filterData.Filter.role || 'admin';
                 }
 
-                // MODIFICA CHIAVE 1: Portfolio - mantieni solo selected: true
                 const portfolioValue = portfolioSelect.value || 'PMP';
                 const portfolioArray = [];
 
                 if (portfolioValue) {
-                    // Aggiungi solo l'elemento selezionato
                     portfolioArray.push({
                         "value": portfolioValue,
                         "selected": true
@@ -2467,12 +2399,10 @@
                 }
                 filterData.Filter.portfolio = portfolioArray;
 
-                // MODIFICA CHIAVE 2: Yield - mantieni solo selected: true
                 const profitabilityValue = profitabilitySelect.value || 'EMVL';
                 const yieldArray = [];
 
                 if (profitabilityValue) {
-                    // Aggiungi solo l'elemento selezionato
                     yieldArray.push({
                         "value": profitabilityValue,
                         "selected": true
@@ -2480,13 +2410,10 @@
                 }
                 filterData.Filter.yield = yieldArray;
 
-                // MODIFICA CHIAVE 3: Crea una versione pulita della lista account SENZA type_account e description_account
                 if (!filterData.Account) filterData.Account = {};
 
-                // Pulisci la lista degli account - mantieni solo id_account e selected
                 const cleanedAccountList = [];
 
-                // Usa gli account da accountsData che hanno lo stato selezionato aggiornato
                 accountsData.forEach(acc => {
                     if (acc && acc.id_account) {
                         cleanedAccountList.push({
@@ -2496,7 +2423,6 @@
                     }
                 });
 
-                // Se non ci sono account in accountsData, usa quelli dal filterData originale
                 if (cleanedAccountList.length === 0 && Array.isArray(filterData.Account.list)) {
                     filterData.Account.list.forEach(account => {
                         if (account && account.id_account) {
@@ -2508,10 +2434,8 @@
                     });
                 }
 
-                // Assegna la lista pulita
                 filterData.Account.list = cleanedAccountList;
 
-                // Aggiungi data richiesta
                 const now = new Date();
                 const dateRequest = now.getFullYear() + '-' +
                     String(now.getMonth() + 1).padStart(2, '0') + '-' +
@@ -2521,56 +2445,22 @@
                     String(now.getSeconds()).padStart(2, '0');
                 filterData.date_request = dateRequest;
 
-                // Mantieni il campo Name
                 if (!filterData.Name) {
                     filterData.Name = {
                         filter: "Default"
                     };
                 }
 
-                // DEBUG: Log del filtro che viene inviato
-                console.log('applyFiltersAndSave - Filtro aggiornato:', {
-                    Filter: filterData.Filter,
-                    Account: {
-                        list: filterData.Account.list,
-                        count: filterData.Account.list.length
-                    },
-                    Name: filterData.Name
-                });
-
-                // Verifica che la struttura sia corretta
-                console.log('Verifica struttura filtro:');
-                console.log('- Portfolio items:', filterData.Filter.portfolio ? filterData.Filter.portfolio.length : 0);
-                if (filterData.Filter.portfolio && filterData.Filter.portfolio.length > 0) {
-                    console.log('- Primo portfolio item:', filterData.Filter.portfolio[0]);
-                }
-                console.log('- Yield items:', filterData.Filter.yield ? filterData.Filter.yield.length : 0);
-                if (filterData.Filter.yield && filterData.Filter.yield.length > 0) {
-                    console.log('- Primo yield item:', filterData.Filter.yield[0]);
-                }
-                console.log('- Account list items:', filterData.Account.list ? filterData.Account.list.length : 0);
-                if (filterData.Account.list && filterData.Account.list.length > 0) {
-                    console.log('- Primo account item:', filterData.Account.list[0]);
-                }
-
-                //showMessage(getTranslation('int.sending.filters') || 'Invio filtri al server...', 'loading');
-
-                // Converti filterData in stringa JSON
                 const filterDataString = JSON.stringify(filterData);
-                console.log('Filter JSON completo:', filterDataString);
 
-                // Crea payload con filter come stringa
                 const payload = {
                     username: credentials.username || "",
                     token: credentials.token || "",
                     language: credentials.language || "",
-                    filter: filterDataString, // Stringa JSON
+                    filter: filterDataString,
                     code: ""
                 };
 
-                console.log('Invio a:', `${API_URL}/putfilter`);
-
-                // Usa AbortController per timeout
                 const controller = new AbortController();
                 const timeoutId = setTimeout(() => controller.abort(), 15000);
 
@@ -2587,42 +2477,22 @@
 
                     clearTimeout(timeoutId);
 
-                    console.log('Risposta status:', response.status, response.statusText);
-
                     if (!response.ok) {
                         let errorMsg = `HTTP ${response.status}`;
                         try {
                             const errorText = await response.text();
                             if (errorText) {
-                                console.log('Testo errore completo:', errorText);
                                 errorMsg += ': ' + errorText;
-
-                                // Mostra messaggio più dettagliato per errori 422
-                                if (response.status === 422) {
-                                    try {
-                                        const errorJson = JSON.parse(errorText);
-                                        if (errorJson.detail) {
-                                            console.error('Dettaglio errore 422:', errorJson.detail);
-                                        }
-                                    } catch (e) { }
-                                }
                             }
-                        } catch (e) {
-                            console.error('Errore parsing risposta:', e);
-                        }
+                        } catch (e) { }
                         throw new Error(errorMsg);
                     }
 
                     const responseData = await response.json();
-                    console.log('Risposta JSON:', responseData);
 
                     if (responseData.status === 'ok') {
-                        //showMessage(getTranslation('int.filters.updated') || 'Filtri aggiornati con successo', 'success');
-
-                        // Salva localmente per backup
                         localStorage.setItem('lastFilter', filterDataString);
 
-                        // Riferimenti a entrambi i pulsanti
                         const applyBtn = document.getElementById('apply-filters');
                         const headerApplyBtn = document.getElementById('header-apply-btn');
                         const inProgressLabel = getTranslation('int.inprogress') || 'In elaborazione...';
@@ -2657,7 +2527,7 @@
                                     headerApplyBtn.innerHTML =
                                         `<i class="fa fa-check"></i> <span id="headerApplyText">${inProgressLabel}</span>`;
                                 }
-                            } else { // 'default'
+                            } else {
                                 if (applyBtn) {
                                     applyBtn.setAttribute('style',
                                         'flex: 1; background: #000 !important; color: #fff !important; border: 1px solid #000 !important;'
@@ -2675,15 +2545,11 @@
                             }
                         }
 
-                        // Stato: in elaborazione
                         setApplyBtnState('inprogress');
-                        console.log('Buttons changed to WHITE - in progress');
 
-                        // Avvia connessione WebSocket per monitorare lo stato del filtro
                         const wsProtocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
                         const wsUrl =
                             `${wsProtocol}//feweb-tunnel.fe-web.eu/ws/filterstatus/${credentials.username}`;
-                        console.log('WebSocket connecting to:', wsUrl);
 
                         let ws;
                         try {
@@ -2694,27 +2560,18 @@
                         }
 
                         ws.onopen = () => {
-                            console.log('WebSocket connected, sending date_request:', dateRequest);
                             ws.send(JSON.stringify({ date_request: dateRequest }));
                         };
-
 
                         ws.onmessage = (event) => {
                             try {
                                 const data = JSON.parse(event.data);
-                                console.log('WebSocket message received:', data);
 
                                 if (data.ready === true) {
-                                    // Stato: completato (verde)
-                                    console.log('Changing buttons to GREEN');
                                     setApplyBtnState('done');
-                                    //showMessage(getTranslation('int.evaluation.complete') || 'Elaborazione completata!', 'success');
 
-                                    // Dopo 3 secondi, ripristina i pulsanti e aggiorna i dati
                                     setTimeout(() => {
-                                        console.log('Restoring buttons to DEFAULT');
                                         setApplyBtnState('default');
-                                        // Ricarica i dati della dashboard
                                         loadFilter();
                                         loadPortfolio();
                                         loadProfitability();
@@ -2734,14 +2591,9 @@
                             setApplyBtnState('default');
                         };
 
-                        ws.onclose = () => {
-                            console.log('WebSocket connection closed');
-                        };
-
                     } else {
                         throw new Error(responseData.message || 'Errore dal server');
                     }
-
 
                 } catch (fetchError) {
                     clearTimeout(timeoutId);
@@ -2758,14 +2610,10 @@
             } catch (error) {
                 console.error('Errore completo in applyFiltersAndSave:', error);
 
-                // Prova a salvare localmente come fallback
                 try {
                     localStorage.setItem('pendingFilterUpdate', JSON.stringify(filterData));
                     localStorage.setItem('pendingFilterTimestamp', Date.now().toString());
-                    console.log('Filtro salvato localmente come fallback');
-                } catch (storageError) {
-                    console.error('Impossibile salvare localmente:', storageError);
-                }
+                } catch (storageError) { }
 
                 let errorMessage = getTranslation('int.error.sending.filters') || 'Errore nell\'invio dei filtri';
 
@@ -2778,10 +2626,6 @@
                     setTimeout(redirectToLogin, 2000);
                 } else if (error.message.includes('422')) {
                     errorMessage += ': Formato dati non valido';
-                    console.error('Probabile struttura errata del filtro. Verifica:');
-                    console.error('1. Portfolio deve essere array con solo selected: true');
-                    console.error('2. Yield deve essere array con solo selected: true');
-                    console.error('3. Account.list deve avere solo id_account e selected');
                 } else {
                     errorMessage += ': ' + error.message;
                 }
@@ -2798,7 +2642,6 @@
             params.set('language', credentials.language || '');
             params.set('filter', credentials.filter || '');
 
-            // Get currency
             let c = localStorage.getItem('currency') || 'EUR';
             const currencyDisplay = document.getElementById('currencyDisplay');
             if (currencyDisplay && currencyDisplay.textContent && currencyDisplay.textContent !== '-') {
@@ -2810,18 +2653,14 @@
             window.open(`dashboard-report.html?${params.toString()}`, '_blank');
         }
 
-
-
         function openTrendGraph() {
             const u = credentials.username || localStorage.getItem('username');
             const t = credentials.token || localStorage.getItem('token');
             const l = credentials.language || localStorage.getItem('language') || 'it_IT';
 
-            // Get currency from text content or localStorage as fallback
             let c = localStorage.getItem('currency') || 'EUR';
             const currencyDisplay = document.getElementById('currencyDisplay');
             if (currencyDisplay && currencyDisplay.textContent && currencyDisplay.textContent !== '-') {
-                // Try to extract currency code (e.g. from "🇮🇹 EUR")
                 const parts = currencyDisplay.textContent.split(' ');
                 c = parts.length > 1 ? parts[1] : parts[0];
             }
@@ -2838,7 +2677,6 @@
                 currency: c
             });
 
-            // Add selected accounts to filter
             if (selectedAccounts && selectedAccounts.length > 0) {
                 params.append('accounts', selectedAccounts.join(','));
             }
@@ -2890,7 +2728,6 @@
                 });
                 if (!response.ok) throw new Error('HTTP ' + response.status);
                 const data = await response.json();
-                console.log('Portfolio response from /getportfolio:', data);
 
                 if (data.status === 'ok') {
                     classificationMap = {};
@@ -2902,40 +2739,28 @@
                     }
                     if (Array.isArray(classificationList)) {
                         classificationList.forEach(item => {
-                            if (item.id_instrument) classificationMap[item.id_instrument] =
-                                item;
+                            if (item.id_instrument) classificationMap[item.id_instrument] = item;
                         });
                         localStorage.setItem('classificationMap', JSON.stringify(classificationMap));
                     }
 
-                    // Handle both formats: direct array or object with 'portfolio' key
                     let rawPortfolio = data.portfolio;
-                    // If portfolio is not an array, assume data is the array itself
                     if (!Array.isArray(rawPortfolio) && Array.isArray(data)) {
                         rawPortfolio = data;
                     }
                     if (!Array.isArray(rawPortfolio)) {
                         rawPortfolio = [];
                     }
-                    console.log('Raw portfolio array:', rawPortfolio);
 
-                    // Direct assignment since data is already an array of portfolio items
                     portfolioData = rawPortfolio;
-
-                    // Note: parsePortfolioItems already handles '%' calculation if cost and MP exist
-                    // But we might need to double check if we need to do it exactly as before for column detection?
-                    // The shared logic adds '%' to the item if valid.
-                    // Let's rely on the shared logic, but we still need to determine columns.
 
                     if (portfolioData.length > 0) {
                         const sampleKeys = Object.keys(portfolioData[0]);
                         const percKey = 'int.minusplus.percent';
                         const pesoKey = 'int.weight.percent';
 
-                        // Broad key detection
                         const mpValueKey = sampleKeys.find(k => k === 'M/P' || k === 'Minus/Plus' ||
                             k === 'valutazioni_ctv_minusplus');
-                        // quantity è utilizzato per indicare la quantità quando viene esposta la liquidità
                         const costValueKey = sampleKeys.find(k => k === '$cost_amount_curr' || k === '$amount_cost' ||
                             k === 'cost_amount' || k === 'quantity' || /^costo$/i.test(k));
                         const marketValueKey = sampleKeys.find(k => k === 'CTVMKTTQ' || /^mp$/i.test(k) ||
@@ -2951,7 +2776,6 @@
                             return parseFloat(String(val).replace(',', '.'));
                         };
 
-                        // Compute totalMP for peso% denominator
                         const totalMP = portfolioData.reduce((acc, item) => {
                             const v = marketValueKey ? parseNumber(item[marketValueKey]) : NaN;
                             return acc + (isNaN(v) ? 0 : v);
@@ -2962,18 +2786,15 @@
                             const costValue = costValueKey ? parseNumber(item[costValueKey]) : NaN;
                             const marketValue = marketValueKey ? parseNumber(item[marketValueKey]) : NaN;
 
-                            // Formula: M/P / Cost * 100
                             if (!isNaN(mpValue) && !isNaN(costValue) && costValue !== 0) {
                                 item[percKey] = parseFloat((mpValue / Math.abs(costValue) * 100).toFixed(3));
                             } else if (!isNaN(marketValue) && !isNaN(costValue) && costValue !== 0) {
-                                // Fallback: (MarketValue - CostValue) / CostValue * 100
                                 item[percKey] = parseFloat(((marketValue - costValue) / Math.abs(costValue) * 100)
                                     .toFixed(3));
                             } else {
                                 item[percKey] = null;
                             }
 
-                            // Formula: MarketValue / totalMP * 100
                             if (!isNaN(marketValue) && totalMP !== 0) {
                                 item[pesoKey] = parseFloat((marketValue / totalMP * 100).toFixed(3));
                             } else {
@@ -2983,15 +2804,12 @@
 
                         if (portfolioColumns.length > 0) {
                             let cols = [...portfolioColumns];
-                            // Clean up old keys if they exist
                             cols = cols.filter(k => k !== '%' && k !== 'peso%');
 
-                            // Insert int.weight.percent after mp column if found, else at end
                             const mpIdx = marketValueKey ? cols.indexOf(marketValueKey) : -1;
                             if (!cols.includes(pesoKey)) {
                                 mpIdx >= 0 ? cols.splice(mpIdx + 1, 0, pesoKey) : cols.push(pesoKey);
                             }
-                            // Move int.minusplus.percent to the very end
                             cols = cols.filter(k => k !== percKey);
                             cols.push(percKey);
                             tableColumns = cols;
@@ -3007,10 +2825,7 @@
 
                     populateGroupingSelect(classificationList);
                     renderTable();
-                    console.log('Portfolio data loaded and rendered. Total items:', portfolioData.length);
-                    console.log('Table columns:', tableColumns);
                     document.getElementById('portfolio-section').style.display = 'block';
-                    console.log('Portfolio section made visible');
                 }
             } catch (error) { console.error('Error loading portfolio:', error); }
         }
@@ -3019,8 +2834,6 @@
             const select = document.getElementById('grouping-select');
             const defaultLabel = getTranslation('int.noselection') || 'Nessun raggruppamento';
 
-            // Use shared function with filtered list from manifest
-            // classificationFilter is an array of strings loaded from manifest.json
             populateGroupingSelectSummary(
                 select,
                 classificationFilter || [],
@@ -3042,8 +2855,6 @@
         }
 
         function renderTable() {
-            console.log('renderTable called. portfolioData length:', portfolioData.length);
-            console.log('selectedAccounts:', selectedAccounts);
             const thead = document.getElementById('portfolio-header-row');
             const tbody = document.getElementById('portfolio-body');
             if (!thead || !tbody) {
@@ -3053,13 +2864,12 @@
             thead.innerHTML = '';
             tbody.innerHTML = '';
             window._portfolioRowCounter = 0;
+
             let displayData = [];
             if (selectedAccounts.length > 0) {
                 displayData = portfolioData.filter(item => isAccountSelected(item.id_account));
-                console.log('Filtered displayData (with account selection):', displayData.length);
             } else {
                 displayData = [...portfolioData];
-                console.log('Using all portfolioData (no account filter):', displayData.length);
             }
 
             // Row number header
@@ -3089,27 +2899,35 @@
             if (!showHistorical) {
                 displayData = displayData.filter(item => {
                     const quantity = item.quantity;
-                    // Se quantity non è definito, escludere
                     if (quantity === undefined || quantity === null || quantity === '') return false;
-
-                    // Convertire a numero
                     const numValue = parseFloat(String(quantity));
-                    // Se il numero è 0 (incluso 0.0), escludere
                     if (isNaN(numValue) || numValue === 0) return false;
-
-                    // Altrimenti includere
                     return true;
                 });
             }
 
+            // Grand total MP per il denominatore di peso%
+            const _pfMpK = window._pfMpKey;
+            const _grandTotalMP = displayData.reduce((acc, item) => {
+                const v = _pfMpK ? parseFloat(item[_pfMpK]) : NaN;
+                return acc + (isNaN(v) ? 0 : v);
+            }, 0);
+
+            // Ricalcola il peso% di ogni riga in base ai record effettivamente visualizzati
+            displayData.forEach(item => {
+                const itemMP = _pfMpK ? parseFloat(item[_pfMpK]) : NaN;
+                item['int.weight.percent'] = (!isNaN(itemMP) && _grandTotalMP !== 0)
+                    ? parseFloat((itemMP / _grandTotalMP * 100).toFixed(2))
+                    : null;
+            });
+
+            // Ordina i singoli elementi (usato sia senza raggruppamento sia per i dettagli interni ai gruppi)
             if (currentSort.column) {
-                displayData.sort((a, b) => {
-                    const valA = a[currentSort.column];
-                    const valB = b[currentSort.column];
-                    if (valA < valB) return currentSort.direction === 'asc' ? -1 : 1;
-                    if (valA > valB) return currentSort.direction === 'asc' ? 1 : -1;
-                    return 0;
-                });
+                displayData.sort((a, b) => compareSortValues(
+                    a[currentSort.column],
+                    b[currentSort.column],
+                    currentSort.direction
+                ));
             }
 
             const calculateTotals = (items, columns) => {
@@ -3120,13 +2938,15 @@
                         totals[col] = '';
                         return;
                     }
-                    if (col === 'quantity' || col.toLowerCase().includes('quantity') || col.toLowerCase().includes(
-                        'qta')) { totals[col] = ''; return; }
+                    if (col === 'quantity' || col.toLowerCase().includes('quantity') || col.toLowerCase().includes('qta')) {
+                        totals[col] = '';
+                        return;
+                    }
                     const desc = getTranslation(col) || col;
                     if (desc.includes('%')) { totals[col] = ''; return; }
                     const isNumeric = items.some(item => {
-                        const val = item[col]; return typeof val === 'number' || (
-                            typeof val === 'string' && /^-?\d+(\.\d+)?$/.test(val));
+                        const val = item[col];
+                        return typeof val === 'number' || (typeof val === 'string' && /^-?\d+(\.\d+)?$/.test(val));
                     });
                     if (isNumeric) {
                         const sum = items.reduce((acc, curr) => {
@@ -3137,7 +2957,8 @@
                         totals[col] = parseFloat(sum.toFixed(2));
                     } else totals[col] = '';
                 });
-                // Recalculate % for total rows
+
+                // Ricalcolo % per le righe totali
                 const costoK = window._pfCostoKey;
                 const mpK = window._pfMpKey;
                 const mpValueK = window._pfMpValueKey;
@@ -3149,18 +2970,10 @@
                 if (!isNaN(totalMPValue) && !isNaN(totalCost) && totalCost !== 0) {
                     totals['int.minusplus.percent'] = parseFloat((totalMPValue / Math.abs(totalCost) * 100).toFixed(3));
                 } else if (!isNaN(totalMP) && !isNaN(totalCost) && totalCost !== 0) {
-                    totals['int.minusplus.percent'] = parseFloat(((totalMP - totalCost) / Math.abs(totalCost) * 100)
-                        .toFixed(3));
+                    totals['int.minusplus.percent'] = parseFloat(((totalMP - totalCost) / Math.abs(totalCost) * 100).toFixed(3));
                 }
                 return totals;
             };
-
-            // Grand total MP for peso% denominator
-            const _pfMpK = window._pfMpKey;
-            const _grandTotalMP = displayData.reduce((acc, item) => {
-                const v = _pfMpK ? parseFloat(item[_pfMpK]) : NaN;
-                return acc + (isNaN(v) ? 0 : v);
-            }, 0);
 
             if (currentGroup) {
                 const groups = {};
@@ -3176,11 +2989,11 @@
                 });
 
                 const isExpanded = document.getElementById('expand-details')?.checked;
+                const firstCol = tableColumns[0];
 
-                Object.keys(groups).sort().forEach(group => {
+                // Prepara ciascun gruppo con il proprio totale calcolato prima di ordinarli
+                const groupEntries = Object.keys(groups).map(group => {
                     const groupItems = groups[group];
-
-                    // Totale del gruppo (Sempre visibile, messo in testa)
                     const groupTotal = calculateTotals(groupItems, tableColumns);
 
                     // peso% per la riga gruppo = somma MP gruppo / totale MP * 100
@@ -3188,62 +3001,64 @@
                         const v = parseFloat(it[_pfMpK]);
                         return acc + (isNaN(v) ? 0 : v);
                     }, 0) : 0;
-                    groupTotal['int.weight.percent'] = (_grandTotalMP !== 0) ? parseFloat((groupMP / _grandTotalMP *
-                        100).toFixed(3)) : null;
+                    groupTotal['int.weight.percent'] = (_grandTotalMP !== 0)
+                        ? parseFloat((groupMP / _grandTotalMP * 100).toFixed(3))
+                        : null;
 
-                    // Sovrascrivi la prima colonna con la descrizione del gruppo
                     let groupName = group;
                     if (currentGroup === 'sector') {
-                        if (group === 'int.other' || group === '---') {
-                            groupName = getTranslation('dom.sector:---') || getTranslation('int.other') || 'Altro';
-                        } else {
-                            groupName = getTranslation('dom.sector:' + group);
-                        }
+                        groupName = (group === 'int.other' || group === '---')
+                            ? (getTranslation('dom.sector:---') || getTranslation('int.other') || 'Altro')
+                            : getTranslation('dom.sector:' + group);
                     } else if (currentGroup === 'industry') {
-                        if (group === 'int.other' || group === '---') {
-                            groupName = getTranslation('int.other') || 'Altro';
-                        } else {
-                            groupName = getTranslation('dom.industry:' + group);
-                        }
+                        groupName = (group === 'int.other' || group === '---')
+                            ? (getTranslation('int.other') || 'Altro')
+                            : getTranslation('dom.industry:' + group);
                     } else if (currentGroup === 'instrument_type') {
-                        if (group === 'int.other' || group === '---') {
-                            groupName = getTranslation('int.other') || 'Altro';
-                        } else {
-                            groupName = getTranslation('dom.instrument_type:' + group);
-                        }
+                        groupName = (group === 'int.other' || group === '---')
+                            ? (getTranslation('int.other') || 'Altro')
+                            : getTranslation('dom.instrument_type:' + group);
                     } else if (currentGroup === 'code_market') {
-                        if (group === 'int.other' || group === '---') {
-                            groupName = getTranslation('int.other') || 'Altro';
-                        } else {
-                            groupName = getTranslation('dom.code_market:' + group);
-                        }
+                        groupName = (group === 'int.other' || group === '---')
+                            ? (getTranslation('int.other') || 'Altro')
+                            : getTranslation('dom.code_market:' + group);
                     } else {
                         groupName = getTranslation(group);
                     }
-                    const groupDesc = `${groupName} (${groupItems.length})`;
-                    const firstCol = tableColumns[0];
-                    groupTotal[firstCol] = groupDesc;
 
+                    groupTotal[firstCol] = `${groupName} (${groupItems.length})`;
+
+                    return { group, groupName, groupItems, groupTotal };
+                });
+
+                // Ordina i gruppi in base alla colonna selezionata (oppure per nome gruppo)
+                if (currentSort.column) {
+                    const sortCol = currentSort.column;
+                    groupEntries.sort((a, b) => compareSortValues(
+                        a.groupTotal[sortCol],
+                        b.groupTotal[sortCol],
+                        currentSort.direction
+                    ));
+                } else {
+                    groupEntries.sort((a, b) => String(a.groupName).localeCompare(String(b.groupName)));
+                }
+
+                // Renderizza i gruppi ordinati e gli eventuali dettagli
+                groupEntries.forEach(({ groupItems, groupTotal }) => {
                     renderRow(groupTotal, tbody, true);
 
-                    // Dettagli (solo se espanso)
                     if (isExpanded) {
                         groupItems.forEach(item => {
-                            const itemMP = _pfMpK ? parseFloat(item[_pfMpK]) : NaN;
-                            item['int.weight.percent'] = (!isNaN(itemMP) && _grandTotalMP !== 0) ?
-                                parseFloat((itemMP / _grandTotalMP * 100).toFixed(2)) : null;
                             renderRow(item, tbody);
                         });
                     }
                 });
+
                 const grandTotal = calculateTotals(displayData, tableColumns);
                 grandTotal['int.weight.percent'] = 100.00;
                 renderRow(grandTotal, tbody, true, true);
             } else {
                 displayData.forEach(item => {
-                    const itemMP = _pfMpK ? parseFloat(item[_pfMpK]) : NaN;
-                    item['int.weight.percent'] = (!isNaN(itemMP) && _grandTotalMP !== 0) ?
-                        parseFloat((itemMP / _grandTotalMP * 100).toFixed(2)) : null;
                     renderRow(item, tbody);
                 });
                 const grandTotal = calculateTotals(displayData, tableColumns);
@@ -3261,10 +3076,9 @@
             } else {
                 tr.addEventListener('click', async () => {
                     await selectRow(tr, item);
-                    // Row click only selects, no longer opens details
                 });
             }
-            // Row number cell
+
             const tdRowNum = document.createElement('td');
             tdRowNum.style.textAlign = 'center';
             tdRowNum.style.color = '#bbb';
@@ -3277,11 +3091,11 @@
                 tdRowNum.textContent = window._portfolioRowCounter;
             }
             tr.appendChild(tdRowNum);
+
             tableColumns.forEach((col, index) => {
                 const td = document.createElement('td');
                 let val = item[col];
 
-                // Determine if we need to make this cell clickable
                 let isClickableAccount = (col === 'id_account') && !isTotal;
                 let isClickableDescription = (col === 'instrument_description' || col === 'description') && !isTotal;
                 let isClickableCode = (col === 'id_instrument' || col === 'Ticker') && !isTotal;
@@ -3295,17 +3109,13 @@
                     span.onclick = (e) => {
                         e.stopPropagation();
                         const idInstrument = item.id_instrument || item.Ticker;
-                        const classObj = classificationMap[idInstrument] || classificationMap[String(idInstrument)] ||
-                            {};
+                        const classObj = classificationMap[idInstrument] || classificationMap[String(idInstrument)] || {};
                         const accObj = accountsData.find(a => String(a.id_account) === String(item.id_account)) || {};
-                        const accountLevel = item.account_level_portfolio || item.account_level || accObj
-                            .account_level || '';
-                        const accountLevelYield = item.account_level_yield || item.account_level || accObj
-                            .account_level_yield || accObj.account_level || '';
+                        const accountLevel = item.account_level_portfolio || item.account_level || accObj.account_level || '';
+                        const accountLevelYield = item.account_level_yield || item.account_level || accObj.account_level_yield || accObj.account_level || '';
                         const instrCurrency = item.id_currency || classObj.id_currency || item.currency || '';
                         const evalCurrency = localStorage.getItem('currency') || '';
-                        if (item.id_instrument && item.id_account) openPortfolioDetails(item.id_account, item
-                            .id_instrument, accountLevel, evalCurrency, instrCurrency, accountLevelYield);
+                        if (item.id_instrument && item.id_account) openPortfolioDetails(item.id_account, item.id_instrument, accountLevel, evalCurrency, instrCurrency, accountLevelYield);
                     };
                     td.appendChild(span);
                 } else if (isClickableCode) {
@@ -3316,7 +3126,6 @@
                     span.style.textDecoration = 'underline';
                     span.onclick = (e) => {
                         e.stopPropagation();
-                        // Open Instrument Graph
                         const params = new URLSearchParams();
                         params.set('username', credentials.username || '');
                         params.set('token', credentials.token || '');
@@ -3334,7 +3143,6 @@
                     span.style.textDecoration = 'underline';
                     span.onclick = (e) => {
                         e.stopPropagation();
-                        // Open Instrument Details
                         const params = new URLSearchParams();
                         params.set('username', credentials.username || '');
                         params.set('token', credentials.token || '');
@@ -3345,7 +3153,6 @@
                     };
                     td.appendChild(span);
                 } else if (col === 'int.minusplus.percent' || col === 'int.weight.percent') {
-
                     td.style.textAlign = 'right';
                     if (val === null || val === undefined || val === '') {
                         td.textContent = '';
@@ -3421,8 +3228,7 @@
             tr.classList.add('selected');
         }
 
-        function openPortfolioDetails(idAccount, idInstrument, accountLevel, evalCurrency, instrCurrency,
-            accountLevelYield) {
+        function openPortfolioDetails(idAccount, idInstrument, accountLevel, evalCurrency, instrCurrency, accountLevelYield) {
             const params = new URLSearchParams();
             params.set('username', credentials.username || '');
             params.set('token', credentials.token || '');
@@ -3443,9 +3249,7 @@
             window.open(`dashboard-wallet-instrument-trades.html?${params.toString()}`, '_blank');
         }
 
-        function openTradeYieldDetails(id_account, id_instrument, yield_level, evalCurrency, instrCurrency,
-            account_level) {
-            console.log('openTradeYieldDetails called with id_account:', id_account, 'id_instrument:', id_instrument);
+        function openTradeYieldDetails(id_account, id_instrument, yield_level, evalCurrency, instrCurrency, account_level) {
             const params = new URLSearchParams();
             params.set('id_account', id_account || '');
             params.set('id_instrument', id_instrument || '');
@@ -3460,7 +3264,6 @@
             if (evalCurrency) params.set('currency', evalCurrency);
             if (instrCurrency) params.set('instr_currency', instrCurrency);
             const url = `dashboard-wallet-instrument-yields.html?${params.toString()}`;
-            console.log('Opening URL:', url);
             window.open(url, '_blank');
         }
 
@@ -3486,7 +3289,6 @@
                 });
                 if (!response.ok) throw new Error('HTTP ' + response.status);
                 const data = await response.json();
-                console.log('Profitability response from /getportfolioyield:', data);
 
                 if (data.status === 'ok') {
                     classificationMap = {};
@@ -3498,8 +3300,7 @@
                     }
                     if (Array.isArray(classificationList)) {
                         classificationList.forEach(item => {
-                            if (item.id_instrument) classificationMap[item.id_instrument] =
-                                item;
+                            if (item.id_instrument) classificationMap[item.id_instrument] = item;
                         });
                         localStorage.setItem('classificationMap', JSON.stringify(classificationMap));
                     }
@@ -3507,20 +3308,16 @@
                     profitabilityData = [];
                     let rawYield = data.portfolioyield;
 
-                    // Handle both formats: direct array or object with 'portfolioyield' key
                     if (!Array.isArray(rawYield) && Array.isArray(data)) {
                         rawYield = data;
                     }
                     if (!Array.isArray(rawYield)) {
                         rawYield = [];
                     }
-                    console.log('Raw portfolio yield array:', rawYield);
 
-                    // Direct assignment since data is already an array of yield items
                     if (Array.isArray(rawYield)) {
                         profitabilityData = rawYield.map(item => {
                             if (item && typeof item === 'object') {
-                                // Convert numeric strings to numbers
                                 const flatItem = {};
                                 Object.keys(item).forEach(key => {
                                     let val = item[key];
@@ -3535,14 +3332,16 @@
                             return item;
                         });
                     }
-                    console.log('Parsed profitability data:', profitabilityData);
+
                     if (profitabilityData.length > 0) {
                         profitabilityData.forEach(item => {
                             const ristot = item['RISTOT'];
                             const giacmed = item['GIACMED'];
-                            if (typeof ristot === 'number' && typeof giacmed === 'number' && giacmed !== 0) item[
-                                '%'] = parseFloat(((ristot / giacmed) * 100).toFixed(2));
-                            else item['%'] = null;
+                            if (typeof ristot === 'number' && typeof giacmed === 'number' && giacmed !== 0) {
+                                item['%'] = parseFloat(((ristot / giacmed) * 100).toFixed(2));
+                            } else {
+                                item['%'] = null;
+                            }
                         });
                         if (profitabilityColumns.length > 0) profitabilityTableColumns = [...profitabilityColumns, '%'];
                         else {
@@ -3551,20 +3350,18 @@
                             profitabilityTableColumns = Array.from(allKeys).filter(k => k !== 'Ticker');
                         }
                     }
+
                     profitabilityData.sort((a, b) => {
                         const getQty = (item) => {
-                            const key = Object.keys(item).find(k => k.toLowerCase() === 'quantity' || k
-                                .toLowerCase() === 'quantità' || k.toLowerCase() === 'qta');
+                            const key = Object.keys(item).find(k => k.toLowerCase() === 'quantity' || k.toLowerCase() === 'quantità' || k.toLowerCase() === 'qta');
                             return key && item[key] ? Math.abs(parseFloat(item[key])) : 0;
                         };
                         return getQty(b) - getQty(a);
                     });
+
                     populateProfitabilityGroupingSelect(classificationList);
                     renderProfitabilityTable();
-                    console.log('Profitability data loaded and rendered. Total items:', profitabilityData.length);
-                    console.log('Profitability table columns:', profitabilityTableColumns);
                     document.getElementById('profitability-section').style.display = 'block';
-                    console.log('Profitability section made visible');
                 }
             } catch (error) { console.error('Error loading profitability:', error); }
         }
@@ -3597,8 +3394,6 @@
         }
 
         function renderProfitabilityTable() {
-            console.log('renderProfitabilityTable called. profitabilityData length:', profitabilityData.length);
-            console.log('selectedAccounts:', selectedAccounts);
             const thead = document.getElementById('profitability-header-row');
             const tbody = document.getElementById('profitability-body');
             if (!thead || !tbody) {
@@ -3608,20 +3403,18 @@
             thead.innerHTML = '';
             tbody.innerHTML = '';
             window._profitabilityRowCounter = 0;
+
             let displayData = [];
             if (selectedAccounts.length > 0) {
                 displayData = profitabilityData.filter(item => isAccountSelected(item.id_account));
-                console.log('Filtered displayData (with account selection):', displayData.length);
             } else {
                 displayData = [...profitabilityData];
-                console.log('Using all profitabilityData (no account filter):', displayData.length);
             }
 
             // Filtra solo i record che hanno RISTOT valorizzato
             displayData = displayData.filter(item => {
                 return item.RISTOT !== undefined && item.RISTOT !== null && item.RISTOT !== '';
             });
-            console.log('After RISTOT filter:', displayData.length, 'items');
 
             // Row number header
             const thRowNumP = document.createElement('th');
@@ -3646,19 +3439,19 @@
                 handle.textContent = '⋮';
                 th.appendChild(handle);
                 th.appendChild(document.createTextNode(getTranslation(col) || col));
-                if (currentProfitabilitySort.column === col) th.classList.add(currentProfitabilitySort.direction === 'asc' ?
-                    'sort-asc' : 'sort-desc');
+                if (currentProfitabilitySort.column === col) {
+                    th.classList.add(currentProfitabilitySort.direction === 'asc' ? 'sort-asc' : 'sort-desc');
+                }
                 thead.appendChild(th);
             });
 
+            // Ordina i singoli elementi (usato sia senza raggruppamento sia per i dettagli interni ai gruppi)
             if (currentProfitabilitySort.column) {
-                displayData.sort((a, b) => {
-                    const valA = a[currentProfitabilitySort.column];
-                    const valB = b[currentProfitabilitySort.column];
-                    if (valA < valB) return currentProfitabilitySort.direction === 'asc' ? -1 : 1;
-                    if (valA > valB) return currentProfitabilitySort.direction === 'asc' ? 1 : -1;
-                    return 0;
-                });
+                displayData.sort((a, b) => compareSortValues(
+                    a[currentProfitabilitySort.column],
+                    b[currentProfitabilitySort.column],
+                    currentProfitabilitySort.direction
+                ));
             }
 
             const calculateTotals = (items, columns) => {
@@ -3667,15 +3460,14 @@
                     if (col === 'Ticker') { totals[col] = 'TOTAL'; return; }
                     if (col === 'id_account' || col === '%') { totals[col] = ''; return; }
                     const lower = col.toLowerCase();
-                    // Non sommare il campo quantity (e varianti)
                     if (lower === 'quantity' || lower.includes('quantity') || lower.includes('qta')) {
                         totals[col] = '';
                         return;
                     }
                     if (lower.includes('per@')) { totals[col] = ''; return; }
                     const isNumeric = items.some(item => {
-                        const val = item[col]; return typeof val === 'number' || (
-                            typeof val === 'string' && /^-?\d+(\.\d+)?$/.test(val));
+                        const val = item[col];
+                        return typeof val === 'number' || (typeof val === 'string' && /^-?\d+(\.\d+)?$/.test(val));
                     });
                     if (isNumeric) {
                         const sum = items.reduce((acc, curr) => {
@@ -3706,61 +3498,69 @@
                     const instrumentId = item.id_instrument;
                     if (instrumentId) {
                         let classObj = classificationMap[instrumentId] || classificationMap[String(instrumentId)];
-                        if (classObj && classObj[currentProfitabilityGroup]) groupVal = classObj[
-                            currentProfitabilityGroup];
+                        if (classObj && classObj[currentProfitabilityGroup]) {
+                            groupVal = classObj[currentProfitabilityGroup];
+                        }
                     }
                     if (!groups[groupVal]) groups[groupVal] = [];
                     groups[groupVal].push(item);
                 });
 
                 const isExpanded = document.getElementById('expand-profitability-details')?.checked;
+                const firstCol = profitabilityTableColumns[0];
 
-                Object.keys(groups).sort().forEach(group => {
+                // Prepara ciascun gruppo con il proprio totale calcolato prima di ordinarli
+                const groupEntries = Object.keys(groups).map(group => {
                     const groupItems = groups[group];
-
-                    // Totale del gruppo (Sempre visibile, messo in testa)
                     const groupTotal = calculateTotals(groupItems, profitabilityTableColumns);
 
-                    // Sovrascrivi la prima colonna con la descrizione del gruppo
                     let groupName = group;
                     if (currentProfitabilityGroup === 'sector') {
-                        if (group === 'int.other' || group === '---') {
-                            groupName = getTranslation('dom.sector:---') || getTranslation('int.other') || 'Altro';
-                        } else {
-                            groupName = getTranslation('dom.sector:' + group);
-                        }
+                        groupName = (group === 'int.other' || group === '---')
+                            ? (getTranslation('dom.sector:---') || getTranslation('int.other') || 'Altro')
+                            : getTranslation('dom.sector:' + group);
                     } else if (currentProfitabilityGroup === 'industry') {
-                        if (group === 'int.other' || group === '---') {
-                            groupName = getTranslation('int.other') || 'Altro';
-                        } else {
-                            groupName = getTranslation('dom.industry:' + group);
-                        }
+                        groupName = (group === 'int.other' || group === '---')
+                            ? (getTranslation('int.other') || 'Altro')
+                            : getTranslation('dom.industry:' + group);
                     } else if (currentProfitabilityGroup === 'instrument_type') {
-                        if (group === 'int.other' || group === '---') {
-                            groupName = getTranslation('int.other') || 'Altro';
-                        } else {
-                            groupName = getTranslation('dom.instrument_type:' + group);
-                        }
+                        groupName = (group === 'int.other' || group === '---')
+                            ? (getTranslation('int.other') || 'Altro')
+                            : getTranslation('dom.instrument_type:' + group);
                     } else if (currentProfitabilityGroup === 'code_market') {
-                        if (group === 'int.other' || group === '---') {
-                            groupName = getTranslation('int.other') || 'Altro';
-                        } else {
-                            groupName = getTranslation('dom.code_market:' + group);
-                        }
+                        groupName = (group === 'int.other' || group === '---')
+                            ? (getTranslation('int.other') || 'Altro')
+                            : getTranslation('dom.code_market:' + group);
                     } else {
                         groupName = getTranslation(group);
                     }
-                    const groupDesc = `${groupName} (${groupItems.length})`;
-                    const firstCol = profitabilityTableColumns[0];
-                    groupTotal[firstCol] = groupDesc;
 
+                    groupTotal[firstCol] = `${groupName} (${groupItems.length})`;
+
+                    return { group, groupName, groupItems, groupTotal };
+                });
+
+                // Ordina i gruppi in base alla colonna selezionata (oppure per nome gruppo)
+                if (currentProfitabilitySort.column) {
+                    const sortCol = currentProfitabilitySort.column;
+                    groupEntries.sort((a, b) => compareSortValues(
+                        a.groupTotal[sortCol],
+                        b.groupTotal[sortCol],
+                        currentProfitabilitySort.direction
+                    ));
+                } else {
+                    groupEntries.sort((a, b) => String(a.groupName).localeCompare(String(b.groupName)));
+                }
+
+                // Renderizza i gruppi ordinati e gli eventuali dettagli
+                groupEntries.forEach(({ groupItems, groupTotal }) => {
                     renderProfitabilityRow(groupTotal, tbody, true);
 
-                    // Dettagli (solo se espanso)
                     if (isExpanded) {
                         groupItems.forEach(item => renderProfitabilityRow(item, tbody));
                     }
                 });
+
                 const grandTotal = calculateTotals(displayData, profitabilityTableColumns);
                 renderProfitabilityRow(grandTotal, tbody, true, true);
             } else {
@@ -3779,10 +3579,9 @@
             } else {
                 tr.onclick = () => {
                     selectProfitabilityRow(tr, item);
-                    // Row click only selects
                 };
             }
-            // Row number cell
+
             const tdRowNumP = document.createElement('td');
             tdRowNumP.style.textAlign = 'center';
             tdRowNumP.style.color = '#bbb';
@@ -3795,6 +3594,7 @@
                 tdRowNumP.textContent = window._profitabilityRowCounter;
             }
             tr.appendChild(tdRowNumP);
+
             profitabilityTableColumns.forEach((col, index) => {
                 const td = document.createElement('td');
                 let val = item[col];
@@ -3811,27 +3611,16 @@
                     span.style.textDecoration = 'underline';
                     span.onclick = (e) => {
                         e.stopPropagation();
-                        // Open Yield Details
-                        console.log('Account clicked:', val, 'Ticker:', item.Ticker, 'id_instrument:', item
-                            .id_instrument);
                         const idAccount = val;
                         const idInstrument = item.Ticker || item.id_instrument;
                         const accObj = accountsData.find(a => String(a.id_account) === String(idAccount)) || {};
-                        const accountLevelYield = item.account_level_yield || item.account_level || accObj
-                            .account_level_yield || accObj.account_level || '';
-                        const accountLevel = item.account_level_portfolio || item.account_level || accObj
-                            .account_level || '';
-                        const classObj = classificationMap[idInstrument] || classificationMap[String(idInstrument)] ||
-                            {};
+                        const accountLevelYield = item.account_level_yield || item.account_level || accObj.account_level_yield || accObj.account_level || '';
+                        const accountLevel = item.account_level_portfolio || item.account_level || accObj.account_level || '';
+                        const classObj = classificationMap[idInstrument] || classificationMap[String(idInstrument)] || {};
                         const instrCurrency = item.id_currency || classObj.id_currency || item.currency || '';
                         const evalCurrency = localStorage.getItem('currency') || '';
                         if (idAccount && idInstrument) {
-                            console.log('Opening yield details with id_account:', idAccount, 'id_instrument:',
-                                idInstrument);
-                            openTradeYieldDetails(idAccount, idInstrument, accountLevelYield, evalCurrency,
-                                instrCurrency, accountLevel);
-                        } else {
-                            console.warn('Missing id_account or id_instrument:', { idAccount, idInstrument });
+                            openTradeYieldDetails(idAccount, idInstrument, accountLevelYield, evalCurrency, instrCurrency, accountLevel);
                         }
                     };
                     td.appendChild(span);
@@ -3843,7 +3632,6 @@
                     span.style.textDecoration = 'underline';
                     span.onclick = (e) => {
                         e.stopPropagation();
-                        // Open Instrument Graph
                         const params = new URLSearchParams();
                         params.set('username', credentials.username || '');
                         params.set('token', credentials.token || '');
@@ -3861,7 +3649,6 @@
                     span.style.textDecoration = 'underline';
                     span.onclick = (e) => {
                         e.stopPropagation();
-                        // Open Instrument Details
                         const params = new URLSearchParams();
                         params.set('username', credentials.username || '');
                         params.set('token', credentials.token || '');
@@ -3871,7 +3658,7 @@
                         window.open(`dashboard-detail-instrument.html?${params.toString()}`, '_blank');
                     };
                     td.appendChild(span);
-                } else if (val !== undefined) {
+                } else if (val !== undefined && val !== null && val !== '') {
                     const colDescription = getTranslation(col) || col;
                     const isPercentageCol = colDescription.includes('%');
                     if (typeof val === 'number') {
@@ -3896,9 +3683,9 @@
         }
 
         function sortProfitability(col) {
-            if (currentProfitabilitySort.column === col) currentProfitabilitySort.direction = currentProfitabilitySort
-                .direction === 'asc' ? 'desc' : 'asc';
-            else {
+            if (currentProfitabilitySort.column === col) {
+                currentProfitabilitySort.direction = currentProfitabilitySort.direction === 'asc' ? 'desc' : 'asc';
+            } else {
                 currentProfitabilitySort.column = col;
                 currentProfitabilitySort.direction = 'asc';
             }
@@ -3946,8 +3733,7 @@
                     code: ""
                 };
 
-                // Tenta il logout sul server
-                const response = await fetch(`${API_URL}/logout`, {
+                await fetch(`${API_URL}/logout`, {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json' },
                     body: JSON.stringify(payload)
@@ -3956,10 +3742,7 @@
                     return { ok: false };
                 });
 
-                // Indipendentemente dal successo del server (anche in caso di 500 o CORS),
-                // eseguiamo il logout locale per non bloccare l'utente.
                 performLocalLogout();
-
             } catch (error) {
                 console.error('Logout script error:', error);
                 performLocalLogout();
@@ -3994,13 +3777,11 @@
                 currency = parts.length > 1 ? parts[1] : parts[0];
             }
 
-            // Ottieni la lista dei rapporti selezionati
             const selectedReports = accountsData.filter(a => a.selected).map(a => ({
                 id: a.id_account,
                 description: a.description || a.id_account
             }));
 
-            // Ottieni il nome del portfolio selezionato (tradotto)
             const portfolioSelect = document.getElementById('portfolio');
             let portfolioName = '';
             if (portfolioSelect) {
@@ -4010,7 +3791,6 @@
                 }
             }
 
-            // Ottieni il nome della redditività selezionata (tradotto)
             const profitabilitySelect = document.getElementById('profitability');
             let profitabilityName = '';
             if (profitabilitySelect) {
@@ -4020,7 +3800,6 @@
                 }
             }
 
-            // Traduci le label
             const reportLabel = reportType === 'portfolio' ?
                 (getTranslation('int.portfolio') || 'Portafoglio') :
                 (getTranslation('int.profitability') || 'Redditività');
@@ -4035,7 +3814,6 @@
             const reportsLabel = getTranslation('int.reports.selected') || 'Rapporti selezionati';
             const noReportsLabel = getTranslation('int.no.reports.selected') || 'Nessun rapporto selezionato';
 
-            // Costruisci l'HTML dell'intestazione con design moderno
             let headerHTML = `
                 <div class="pdf-header">
                     <div class="pdf-title">${getTranslation('int.pdf.report') || 'Report'} - ${reportLabel}</div>
@@ -4062,7 +3840,7 @@
             return headerHTML;
         }
 
-        // ========== FUNZIONE MODIFICATA PER ESPORTAZIONE PDF CON INTESTAZIONE ==========
+        // ========== FUNZIONE ESPORTAZIONE PDF CON INTESTAZIONE ==========
         async function exportSectionToPDF(sectionId, filename, btn) {
             const originalText = btn.innerHTML;
             btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> PDF';
@@ -4071,40 +3849,29 @@
             try {
                 await new Promise(r => setTimeout(r, 100));
 
-                // Aggiungi la classe per nascondere elementi durante l'esportazione
                 document.body.classList.add('exporting-pdf');
 
                 const element = document.getElementById(sectionId);
-
-                // Determina il tipo di report
                 const reportType = sectionId === 'portfolio-section' ? 'portfolio' : 'profitability';
-
-                // Genera l'intestazione HTML
                 const headerHTML = generatePDFHeader(reportType);
 
-                // Crea un wrapper temporaneo per l'intestazione
                 const headerWrapper = document.createElement('div');
                 headerWrapper.id = 'pdf-header-wrapper';
                 headerWrapper.innerHTML = headerHTML;
                 headerWrapper.style.cssText = 'width: 100%; margin-bottom: 15px;';
 
-                // Rimuovi eventuali vecchi wrapper
                 const oldWrapper = document.getElementById('pdf-header-wrapper');
                 if (oldWrapper) oldWrapper.remove();
 
-                // Inserisci l'intestazione all'inizio del container da esportare
                 element.insertBefore(headerWrapper, element.firstChild);
 
-                // Rimuovi la prima colonna (checkbox) dalla tabella durante l'esportazione
                 const tables = element.querySelectorAll('.data-table');
                 tables.forEach(table => {
-                    // Nascondi la prima colonna dell'header
                     const headerRow = table.querySelector('thead tr');
                     if (headerRow) {
                         const firstTh = headerRow.querySelector('th:first-child');
                         if (firstTh) firstTh.style.display = 'none';
                     }
-                    // Nascondi la prima colonna di ogni riga del body
                     const rows = table.querySelectorAll('tbody tr');
                     rows.forEach(row => {
                         const firstTd = row.querySelector('td:first-child');
@@ -4112,7 +3879,6 @@
                     });
                 });
 
-                // Attendi un momento per il rendering
                 await new Promise(r => setTimeout(r, 200));
 
                 const canvas = await html2canvas(element, {
@@ -4125,11 +3891,9 @@
                     windowHeight: element.scrollHeight
                 });
 
-                // Rimuovi gli elementi temporanei
                 const headerWrapperRemoved = document.getElementById('pdf-header-wrapper');
                 if (headerWrapperRemoved) headerWrapperRemoved.remove();
 
-                // Ripristina la prima colonna nelle tabelle
                 tables.forEach(table => {
                     const headerRow = table.querySelector('thead tr');
                     if (headerRow) {
@@ -4187,14 +3951,12 @@
 
             } catch (error) {
                 console.error("Error exporting PDF:", error);
-                // Rimuovi elementi temporanei in caso di errore
                 const headerWrapperRemoved = document.getElementById('pdf-header-wrapper');
                 if (headerWrapperRemoved) headerWrapperRemoved.remove();
                 const styleRemoved = document.getElementById('pdf-export-style');
                 if (styleRemoved) styleRemoved.remove();
                 document.body.classList.remove('exporting-pdf');
 
-                // Ripristina la prima colonna nelle tabelle in caso di errore
                 const tables = document.querySelectorAll('.data-table');
                 tables.forEach(table => {
                     const headerRow = table.querySelector('thead tr');
@@ -4225,11 +3987,9 @@
                 await updateUserInfo();
                 await loadAccounts();
                 await loadFilter();
-                // Ora che filterData è caricato, possiamo filtrare il menu per ruolo
                 loadMenu();
                 renderReportsList_patched();
 
-                // Carichiamo i dati in parallelo e attendiamo
                 await Promise.all([
                     loadPortfolio(),
                     loadProfitability(),
@@ -4255,8 +4015,6 @@
                 if (!response.ok) throw new Error('HTTP ' + response.status);
                 const data = await response.json();
                 if (data.status === 'ok') {
-                    // console.log('loadTrend - DATA:', data);
-                    // Per ora carichiamo solo i dati per fini di coerenza come richiesto
                     trendData = data.trend || [];
                 }
             } catch (error) { console.error('Error loading trend:', error); }
@@ -4266,11 +4024,6 @@
             e.preventDefault();
             applyFiltersAndSave();
         });
-
-        // ========== AUTO REFRESH ON WINDOW FOCUS ==========
-        // Nota: Rimosso il refresh automatico di loadFilter() su focus
-        // I rapporti selezionati vengono mantenuti fino a rielaborazione esplicita
-        // Solo in caso di "Applica Filtri" vengono modificati i rapporti selezionati
     </script>
 </body>
 

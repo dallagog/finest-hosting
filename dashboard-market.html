@@ -4,8 +4,9 @@
 <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Market 1.0</title>
+    <title>Market 0.1</title>
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
+    <script src="js/dashboard-shared.js"></script>
     <link rel="icon" type="image/png" href="images/icon-finest.png">
     <style>
         @import url('https://fonts.googleapis.com/css2?family=Orbitron:wght@400;500;700;900&display=swap');
@@ -592,6 +593,50 @@
             cursor: pointer;
             user-select: none;
         }
+
+        .grouping-container {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        #grouping-select {
+            padding: 8px;
+            border-radius: 4px;
+            border: 1px solid #ddd;
+            font-family: inherit;
+            font-size: 13px;
+            background: #fff;
+            cursor: pointer;
+        }
+
+        .expand-toggle {
+            display: flex;
+            align-items: center;
+            gap: 5px;
+            font-size: 13px;
+            cursor: pointer;
+            user-select: none;
+        }
+
+        .expand-toggle input {
+            width: auto;
+            margin: 0;
+            cursor: pointer;
+        }
+
+        tr.group-header {
+            background: #f5f5f5 !important;
+            font-weight: bold;
+            cursor: pointer;
+        }
+
+        tr.group-header td {
+            color: #000;
+            padding-top: 6px;
+            padding-bottom: 6px;
+            border-top: 1px solid #ccc;
+        }
     </style>
 </head>
 
@@ -624,6 +669,17 @@
             <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 15px;">
                 <h2 style="font-size: 18px; font-weight: 600; color: #000; margin: 0;" id="portfolioTitle">Portafoglio
                 </h2>
+                <div class="grouping-container">
+                    <label for="grouping-select" id="grouping-label-market"
+                        style="font-size: 13px; color: #333;">Raggruppa per:</label>
+                    <select id="grouping-select" onchange="onGroupingChange()">
+                        <option value="">Nessun raggruppamento</option>
+                    </select>
+                    <label class="expand-toggle">
+                        <input type="checkbox" id="expand-details" onchange="renderTable()">
+                        <span id="expandLabel">Espandi</span>
+                    </label>
+                </div>
                 <div class="market-selector-container">
                     <div class="filter-controls">
                         <label class="checkbox-container">
@@ -788,6 +844,10 @@
         let currentMarketFilters = []; // Array of selected code_market
         let showOpenOnly = false; // Nome invariato ma logica invertita
         let ws = null; // WebSocket reference
+        let classificationFilter = [];
+        let classificationMap = {};
+        let currentGroup = null;
+        let groupExpandedState = {};
 
         // ========== UTILITY FUNCTIONS ==========
         function isMarketOpen(tradingHours) {
@@ -884,6 +944,10 @@
 
         function updatePageTranslations() {
             document.getElementById('tradingTitle').textContent = getTranslation('int.trading');
+            const groupingLabel = document.getElementById('grouping-label-market');
+            if (groupingLabel) groupingLabel.textContent = getTranslation('int.groupby') || 'Raggruppa per:';
+            const expandLabel = document.getElementById('expandLabel');
+            if (expandLabel) expandLabel.textContent = getTranslation('int.expand') || 'Espandi';
             document.getElementById('userLabel').textContent = getTranslation('int.user.label');
             document.getElementById('portfolioTitle').textContent = getTranslation('int.portfolio');
             document.getElementById('closeText').textContent = getTranslation('int.close');
@@ -916,6 +980,9 @@
                 const response = await fetch('lang/manifest.json');
                 if (!response.ok) return [];
                 const manifest = await response.json();
+                if (manifest.classification && Array.isArray(manifest.classification)) {
+                    classificationFilter = manifest.classification;
+                }
                 return manifest.languages || [];
             } catch (error) {
                 return [];
@@ -1177,6 +1244,35 @@
 
             saveMarketCache();
 
+            let parsedClassList = [];
+            if (classification) {
+                let cList = classification;
+                if (typeof cList === 'string') {
+                    try { cList = JSON.parse(cList.replace(/'/g, '"')); } catch (e) { cList = []; }
+                }
+                if (Array.isArray(cList)) {
+                    parsedClassList = cList;
+                    cList.forEach(cItem => {
+                        if (cItem && cItem.id_instrument) {
+                            classificationMap[cItem.id_instrument] = cItem;
+                            classificationMap[normalizeInstrumentId(cItem.id_instrument)] = cItem;
+                        }
+                    });
+                    try { localStorage.setItem('classificationMap', JSON.stringify(classificationMap)); } catch (e) { }
+                }
+            } else if (Object.keys(classificationMap).length === 0) {
+                try {
+                    const cachedMap = localStorage.getItem('classificationMap');
+                    if (cachedMap) {
+                        const objMap = JSON.parse(cachedMap);
+                        if (objMap && typeof objMap === 'object') {
+                            classificationMap = objMap;
+                            parsedClassList = Object.values(objMap);
+                        }
+                    }
+                } catch (e) { }
+            }
+
             if (portfolioData.length > 0) {
                 // Costruisci le colonne: prima id_instrument, poi in ordine preferenziale
                 const PREFERRED_ORDER = [
@@ -1243,6 +1339,7 @@
             }
 
             populateMarketSelector();
+            populateGroupingSelect(parsedClassList);
             renderTable();
         }
 
@@ -1317,6 +1414,126 @@
         function filterByMarket() {
             showOpenOnly = document.getElementById('openOnlyCheckbox').checked;
             renderTable();
+        }
+
+
+        function getClassificationForItem(item) {
+            const rawId = item && (item.id_instrument || item.Ticker);
+            if (!rawId) return null;
+            return classificationMap[rawId]
+                || classificationMap[String(rawId)]
+                || classificationMap[normalizeInstrumentId(rawId)]
+                || null;
+        }
+
+        function getGroupLabel(groupKey, groupVal) {
+            if (groupVal === 'int.other' || groupVal === '---' || groupVal === '' || groupVal === null || groupVal === undefined) {
+                if (groupKey === 'sector') {
+                    return getTranslation('dom.sector:---') || getTranslation('int.other') || 'Altro';
+                }
+                return getTranslation('int.other') || 'Altro';
+            }
+            const prefixMap = {
+                sector: 'dom.sector:',
+                industry: 'dom.industry:',
+                instrument_type: 'dom.instrument_type:',
+                code_market: 'dom.code_market:'
+            };
+            if (prefixMap[groupKey]) {
+                const fullKey = prefixMap[groupKey] + groupVal;
+                const translated = getTranslation(fullKey);
+                return (translated && translated !== fullKey) ? translated : String(groupVal);
+            }
+            const directKey = `${groupKey}:${groupVal}`;
+            const directTranslated = getTranslation(directKey);
+            if (directTranslated && directTranslated !== directKey) return directTranslated;
+            const valTranslated = getTranslation(String(groupVal));
+            return (valTranslated && valTranslated !== String(groupVal)) ? valTranslated : String(groupVal);
+        }
+
+        function populateGroupingSelect(classificationList) {
+            const select = document.getElementById('grouping-select');
+            if (!select) return;
+            const prevVal = currentGroup || select.value || '';
+            const defaultLabel = getTranslation('int.noselection') || 'Nessun raggruppamento';
+
+            if (typeof populateGroupingSelectSummary === 'function') {
+                populateGroupingSelectSummary(
+                    select,
+                    classificationFilter || [],
+                    getTranslation,
+                    '',
+                    defaultLabel
+                );
+            } else {
+                select.innerHTML = '';
+                const optDefault = document.createElement('option');
+                optDefault.value = '';
+                optDefault.textContent = defaultLabel;
+                select.appendChild(optDefault);
+
+                let keys = [];
+                if (Array.isArray(classificationFilter) && classificationFilter.length > 0) {
+                    keys = [...classificationFilter];
+                } else if (Array.isArray(classificationList) && classificationList.length > 0) {
+                    keys = Object.keys(classificationList[0]).filter(k => k !== 'id_instrument');
+                }
+                keys.forEach(key => {
+                    const opt = document.createElement('option');
+                    opt.value = key;
+                    opt.textContent = getTranslation(key) || key;
+                    select.appendChild(opt);
+                });
+            }
+
+            if (prevVal && Array.from(select.options).some(o => o.value === prevVal)) {
+                select.value = prevVal;
+                currentGroup = prevVal;
+            }
+        }
+
+        function onGroupingChange() {
+            const expandCheckbox = document.getElementById('expand-details');
+            if (expandCheckbox) expandCheckbox.checked = false;
+            groupExpandedState = {};
+            currentGroup = document.getElementById('grouping-select').value || null;
+            renderTable();
+        }
+
+        function toggleSingleGroupRow(groupKey) {
+            groupExpandedState[groupKey] = !groupExpandedState[groupKey];
+            renderTable();
+        }
+
+        function computeGroupSummaryRow(items, labelText) {
+            const summary = {
+                _isGroupRow: true,
+                [tableColumns[0]]: labelText
+            };
+            tableColumns.forEach((col, idx) => {
+                if (idx === 0 || col === 'azioni') return;
+                if (col === 'quantity' || col.toLowerCase().includes('quantity') || col.toLowerCase().includes('qta')) {
+                    summary[col] = '';
+                    return;
+                }
+                if (col === 'M/P%') {
+                    summary[col] = null;
+                    return;
+                }
+                const hasNumeric = items.some(it => typeof it[col] === 'number' && !isNaN(it[col]));
+                if (hasNumeric && (col === 'CTVMKTTQ' || col === '$cost_amount_curr' || col === '$cost_amount_orig' || col === 'M/P')) {
+                    const sum = items.reduce((acc, it) => acc + (typeof it[col] === 'number' && !isNaN(it[col]) ? it[col] : 0), 0);
+                    summary[col] = Math.round(sum * 100) / 100;
+                } else {
+                    summary[col] = '';
+                }
+            });
+            const totCost = typeof summary['$cost_amount_curr'] === 'number' ? summary['$cost_amount_curr'] : NaN;
+            const totMP = typeof summary['M/P'] === 'number' ? summary['M/P'] : NaN;
+            if (!isNaN(totMP) && !isNaN(totCost) && totCost !== 0) {
+                summary['M/P%'] = Math.round((totMP / totCost) * 100 * 1000) / 1000;
+            }
+            return summary;
         }
 
         function renderTable() {
@@ -1401,273 +1618,443 @@
                 });
             }
 
-            let rowNum = 0;
-            displayData.forEach(item => {
-                rowNum++;
-                const ticker = item.id_instrument || item.Ticker || 'unknown';
-                let tr = document.getElementById(`row-${ticker}`);
-                const isNewRow = !tr;
+            if (currentGroup) {
+                tbody.innerHTML = '';
+                lastRenderedData = {};
+                const groupsMap = new Map();
+                displayData.forEach(item => {
+                    const clsObj = getClassificationForItem(item);
+                    const rawGroupVal = (clsObj && clsObj[currentGroup] !== undefined && clsObj[currentGroup] !== null && clsObj[currentGroup] !== '')
+                        ? clsObj[currentGroup]
+                        : (item[currentGroup] !== undefined && item[currentGroup] !== null && item[currentGroup] !== '' ? item[currentGroup] : 'int.other');
+                    const gKey = String(rawGroupVal);
+                    if (!groupsMap.has(gKey)) groupsMap.set(gKey, []);
+                    groupsMap.get(gKey).push(item);
+                });
 
-                if (isNewRow) {
-                    tr = document.createElement('tr');
-                    tr.id = `row-${ticker}`;
+                const expandAll = !!document.getElementById('expand-details')?.checked;
+                const groupList = [];
+                groupsMap.forEach((items, gKey) => {
+                    const labelName = getGroupLabel(currentGroup, gKey);
+                    const summaryItem = computeGroupSummaryRow(items, `${labelName} (${items.length})`);
+                    groupList.push({ gKey, labelName, items, summaryItem });
+                });
+
+                if (sortColumn) {
+                    groupList.sort((a, b) => {
+                        const rawA = a.summaryItem[sortColumn];
+                        const rawB = b.summaryItem[sortColumn];
+                        const valA = (rawA === undefined || rawA === null || rawA === '') ? 0 : rawA;
+                        const valB = (rawB === undefined || rawB === null || rawB === '') ? 0 : rawB;
+                        const numA = parseFloat(valA);
+                        const numB = parseFloat(valB);
+                        if (!isNaN(numA) && !isNaN(numB)) {
+                            return sortAscending ? numA - numB : numB - numA;
+                        }
+                        return sortAscending ? String(valA).localeCompare(String(valB)) : String(valB).localeCompare(String(valA));
+                    });
+                } else {
+                    groupList.sort((a, b) => a.labelName.localeCompare(b.labelName));
                 }
 
-                // Append/move row to maintain sort order in DOM
-                tbody.appendChild(tr);
+                let rowNum = 0;
+                groupList.forEach(grp => {
+                    const isOpen = expandAll || !!groupExpandedState[grp.gKey];
+                    const gTr = document.createElement('tr');
+                    gTr.className = 'group-header';
+                    gTr.onclick = () => toggleSingleGroupRow(grp.gKey);
 
-                // Row number cell (always first)
-                let tdNum = isNewRow ? document.createElement('td') : tr.cells[0];
-                tdNum.textContent = rowNum;
-                tdNum.style.textAlign = 'center';
-                tdNum.style.color = '#999';
-                tdNum.style.fontSize = '11px';
-                tdNum.style.userSelect = 'none';
-                if (isNewRow) tr.appendChild(tdNum);
+                    const gTdNum = document.createElement('td');
+                    gTdNum.style.textAlign = 'center';
+                    gTdNum.style.color = '#666';
+                    gTdNum.style.fontSize = '10px';
+                    gTdNum.innerHTML = `<i class="fa ${isOpen ? 'fa-chevron-down' : 'fa-chevron-right'}"></i>`;
+                    gTr.appendChild(gTdNum);
 
-                tableColumns.forEach((col, index) => {
-                    // offset by 1 because cells[0] is now the row-number cell
-                    let td = isNewRow ? document.createElement('td') : tr.cells[index + 1];
-
-                    if (col === 'azioni') {
-                        if (isNewRow) {
-                            td.style.textAlign = 'right';
-                            td.style.whiteSpace = 'nowrap';
-
-                            const btnBuy = document.createElement('button');
-                            btnBuy.className = 'trade-btn buy';
-                            btnBuy.textContent = getTranslation('int.buy') || 'Acquisto';
-                            btnBuy.style.padding = '1px 6px';
-                            btnBuy.style.fontSize = '10px';
-                            btnBuy.style.minHeight = '18px';
-                            btnBuy.style.lineHeight = '15px';
-                            btnBuy.style.marginRight = '4px';
-                            btnBuy.onclick = (e) => {
-                                e.stopPropagation();
-                                openTrade(item, 'buy');
-                            };
-                            td.appendChild(btnBuy);
-
-                            const btnSell = document.createElement('button');
-                            btnSell.className = 'trade-btn sell';
-                            btnSell.textContent = getTranslation('int.sell') || 'Vendita';
-                            btnSell.style.padding = '1px 6px';
-                            btnSell.style.fontSize = '10px';
-                            btnSell.style.minHeight = '18px';
-                            btnSell.style.lineHeight = '15px';
-                            btnSell.onclick = (e) => {
-                                e.stopPropagation();
-                                openTrade(item, 'sell');
-                            };
-                            td.appendChild(btnSell);
-                            tr.appendChild(td);
+                    tableColumns.forEach((col, colIdx) => {
+                        const gTd = document.createElement('td');
+                        if (colIdx === 0) {
+                            gTd.style.textAlign = 'left';
+                            gTd.textContent = grp.summaryItem[col] || '';
+                        } else if (col === 'azioni') {
+                            gTd.textContent = '';
                         } else {
-                            const btns = td.querySelectorAll('button');
-                            if (btns.length >= 2) {
-                                btns[0].onclick = (e) => {
+                            const gVal = grp.summaryItem[col];
+                            if (typeof gVal === 'number' && !isNaN(gVal)) {
+                                gTd.style.textAlign = 'right';
+                                const isPct = col === 'M/P%';
+                                const dec = isPct ? 3 : 2;
+                                gTd.textContent = gVal.toLocaleString(undefined, { minimumFractionDigits: dec, maximumFractionDigits: dec }) + (isPct ? ' %' : '');
+                                if (col === 'M/P' || col === 'M/P%') {
+                                    gTd.style.color = gVal >= 0 ? '#1a7a1a' : '#cc0000';
+                                }
+                            } else {
+                                gTd.textContent = '';
+                            }
+                        }
+                        gTr.appendChild(gTd);
+                    });
+                    tbody.appendChild(gTr);
+
+                    if (isOpen) {
+                        grp.items.forEach(item => {
+                            rowNum++;
+                            const ticker = item.id_instrument || item.Ticker || 'unknown';
+                            const dTr = document.createElement('tr');
+                            const dTdNum = document.createElement('td');
+                            dTdNum.textContent = rowNum;
+                            dTdNum.style.textAlign = 'center';
+                            dTdNum.style.color = '#999';
+                            dTdNum.style.fontSize = '11px';
+                            dTr.appendChild(dTdNum);
+
+                            tableColumns.forEach((col, index) => {
+                                const td = document.createElement('td');
+                                if (col === 'azioni') {
+                                    td.style.textAlign = 'right';
+                                    td.style.whiteSpace = 'nowrap';
+                                    const btnBuy = document.createElement('button');
+                                    btnBuy.className = 'trade-btn buy';
+                                    btnBuy.textContent = getTranslation('int.buy') || 'Acquisto';
+                                    btnBuy.style.padding = '1px 6px';
+                                    btnBuy.style.fontSize = '10px';
+                                    btnBuy.style.minHeight = '18px';
+                                    btnBuy.style.lineHeight = '15px';
+                                    btnBuy.style.marginRight = '4px';
+                                    btnBuy.onclick = (e) => { e.stopPropagation(); openTrade(item, 'buy'); };
+                                    td.appendChild(btnBuy);
+
+                                    const btnSell = document.createElement('button');
+                                    btnSell.className = 'trade-btn sell';
+                                    btnSell.textContent = getTranslation('int.sell') || 'Vendita';
+                                    btnSell.style.padding = '1px 6px';
+                                    btnSell.style.fontSize = '10px';
+                                    btnSell.style.minHeight = '18px';
+                                    btnSell.style.lineHeight = '15px';
+                                    btnSell.onclick = (e) => { e.stopPropagation(); openTrade(item, 'sell'); };
+                                    td.appendChild(btnSell);
+                                    dTr.appendChild(td);
+                                    return;
+                                }
+
+                                let val = item[col];
+                                let displayVal = '';
+                                if (index === 0) {
+                                    displayVal = item['id_instrument'] || item['Ticker'] || val || '';
+                                } else if (val !== undefined && val !== null) {
+                                    const colDescription = getTranslation(col) || col;
+                                    const isPercentageCol = colDescription.includes('%');
+                                    if (typeof val === 'number') {
+                                        if (isPercentageCol && Math.abs(val) > 5000) {
+                                            displayVal = '--';
+                                        } else {
+                                            const isPriceOrExchange = col.toLowerCase().includes('price') || col.toLowerCase().includes('exchange') || col === '$price_cost' || col === '$price_mkt' || col === '$exchange_cost';
+                                            const isMinusPlusPercent = col === 'M/P%';
+                                            const decimals = (isMinusPlusPercent || isPriceOrExchange) ? 3 : 2;
+                                            displayVal = val.toLocaleString(undefined, { minimumFractionDigits: decimals, maximumFractionDigits: decimals });
+                                        }
+                                    } else {
+                                        displayVal = String(val);
+                                    }
+                                }
+                                if (col === 'code_market') {
+                                    displayVal = getTranslation(`dom.code_market:${val}`) || val;
+                                } else if (col === '$price_type') {
+                                    const mk = item.market;
+                                    const source = (mk && typeof mk === 'object' && mk['$price_type']) ? mk['$price_type'] : val;
+                                    if (source) displayVal = getTranslation(source) || source;
+                                } else if (col === '$price_mkt_type' && val) {
+                                    displayVal = getTranslation(val) || val;
+                                } else if (col === 'market' && val && typeof val === 'object') {
+                                    try {
+                                        const start = new Date(val.start);
+                                        const end = new Date(val.end);
+                                        const pad = (n) => String(n).padStart(2, '0');
+                                        displayVal = `${pad(start.getHours())}:${pad(start.getMinutes())} - ${pad(end.getHours())}:${pad(end.getMinutes())}`;
+                                    } catch (e) { displayVal = 'Error'; }
+                                }
+                                td.textContent = displayVal;
+                                if (typeof val === 'number') {
+                                    td.style.textAlign = 'right';
+                                    if (col === 'M/P' || col === 'M/P%') {
+                                        td.style.color = val >= 0 ? '#1a7a1a' : '#cc0000';
+                                    }
+                                }
+                                dTr.appendChild(td);
+                            });
+                            tbody.appendChild(dTr);
+                        });
+                    }
+                });
+            } else {
+                let rowNum = 0;
+                displayData.forEach(item => {
+                    rowNum++;
+                    const ticker = item.id_instrument || item.Ticker || 'unknown';
+                    let tr = document.getElementById(`row-${ticker}`);
+                    const isNewRow = !tr;
+
+                    if (isNewRow) {
+                        tr = document.createElement('tr');
+                        tr.id = `row-${ticker}`;
+                    }
+
+                    // Append/move row to maintain sort order in DOM
+                    tbody.appendChild(tr);
+
+                    // Row number cell (always first)
+                    let tdNum = isNewRow ? document.createElement('td') : tr.cells[0];
+                    tdNum.textContent = rowNum;
+                    tdNum.style.textAlign = 'center';
+                    tdNum.style.color = '#999';
+                    tdNum.style.fontSize = '11px';
+                    tdNum.style.userSelect = 'none';
+                    if (isNewRow) tr.appendChild(tdNum);
+
+                    tableColumns.forEach((col, index) => {
+                        // offset by 1 because cells[0] is now the row-number cell
+                        let td = isNewRow ? document.createElement('td') : tr.cells[index + 1];
+
+                        if (col === 'azioni') {
+                            if (isNewRow) {
+                                td.style.textAlign = 'right';
+                                td.style.whiteSpace = 'nowrap';
+
+                                const btnBuy = document.createElement('button');
+                                btnBuy.className = 'trade-btn buy';
+                                btnBuy.textContent = getTranslation('int.buy') || 'Acquisto';
+                                btnBuy.style.padding = '1px 6px';
+                                btnBuy.style.fontSize = '10px';
+                                btnBuy.style.minHeight = '18px';
+                                btnBuy.style.lineHeight = '15px';
+                                btnBuy.style.marginRight = '4px';
+                                btnBuy.onclick = (e) => {
                                     e.stopPropagation();
                                     openTrade(item, 'buy');
                                 };
-                                btns[1].onclick = (e) => {
+                                td.appendChild(btnBuy);
+
+                                const btnSell = document.createElement('button');
+                                btnSell.className = 'trade-btn sell';
+                                btnSell.textContent = getTranslation('int.sell') || 'Vendita';
+                                btnSell.style.padding = '1px 6px';
+                                btnSell.style.fontSize = '10px';
+                                btnSell.style.minHeight = '18px';
+                                btnSell.style.lineHeight = '15px';
+                                btnSell.onclick = (e) => {
                                     e.stopPropagation();
                                     openTrade(item, 'sell');
                                 };
-                            }
-                        }
-                        return;
-                    }
-
-                    let val = item[col];
-                    let displayVal = '';
-
-                    if (index === 0) {
-                        // Prima colonna: mostra id_instrument come ticker
-                        displayVal = item['id_instrument'] || item['Ticker'] || val || '';
-                    } else if (val !== undefined && val !== null) {
-                        const colDescription = getTranslation(col) || col;
-                        const isPercentageCol = colDescription.includes('%');
-
-                        if (typeof val === 'number') {
-                            if (isPercentageCol && Math.abs(val) > 5000) {
-                                displayVal = '--';
+                                td.appendChild(btnSell);
+                                tr.appendChild(td);
                             } else {
-                                const isPriceOrExchange = col.toLowerCase().includes('price') || col.toLowerCase().includes('exchange') || col === '$price_cost' || col === '$price_mkt' || col === '$exchange_cost';
-                                const isMinusPlusPercent = col === 'M/P%';
-                                const decimals = (isMinusPlusPercent || isPriceOrExchange) ? 3 : 2;
-                                displayVal = val.toLocaleString(undefined, { minimumFractionDigits: decimals, maximumFractionDigits: decimals });
-                            }
-                        } else {
-                            displayVal = String(val);
-                        }
-                    }
-
-                    // Traduzione per code_market usando dom.code_market:
-                    if (col === 'code_market') {
-                        const translatedMarket = getTranslation(`dom.code_market:${val}`) || val;
-                        displayVal = translatedMarket;
-
-                        const th = item.market;
-
-                        // Determina lo stato del mercato dal campo "fase"
-                        // int.fasemarket.open   -> verde
-                        // int.fasemarket.close  -> rosso
-                        // int.fasemarket.unknown (o assente/altro) -> giallo
-                        let statusClass = 'status-unknown'; // Default giallo
-                        let statusTitle = getTranslation('int.fasemarket.unknown') || 'Sconosciuto';
-
-                        if (th && typeof th === 'object' && th.fase) {
-                            if (th.fase === 'int.fasemarket.open') {
-                                statusClass = 'status-open';
-                                statusTitle = getTranslation('int.fasemarket.open') || 'Aperto';
-                            } else if (th.fase === 'int.fasemarket.close') {
-                                statusClass = 'status-closed';
-                                statusTitle = getTranslation('int.fasemarket.close') || 'Chiuso';
-                            } else {
-                                // int.fasemarket.unknown o qualsiasi altro valore
-                                statusClass = 'status-unknown';
-                                statusTitle = getTranslation('int.fasemarket.unknown') || 'Sconosciuto';
-                            }
-                        }
-
-                        // Dettaglio fase: aggiunge la traduzione di market.$price_type
-                        if (th && typeof th === 'object' && th['$price_type']) {
-                            const priceTypeLabel = getTranslation(th['$price_type']);
-                            if (priceTypeLabel) {
-                                statusTitle = `${statusTitle} - ${priceTypeLabel}`;
-                            }
-                        }
-
-                        const indicator = `<span class="status-circle ${statusClass}" title="${statusTitle}"></span>`;
-                        displayVal = displayVal + indicator;
-                    }
-
-                    // Colonna Quotazione ($price_type): mostra la traduzione del valore di $price_type
-                    // contenuto nel blocco "market" dell'item
-                    if (col === '$price_type') {
-                        const mk = item.market;
-                        const mkType = (mk && typeof mk === 'object') ? mk['$price_type'] : null;
-                        const source = mkType || val;
-                        if (source) {
-                            displayVal = getTranslation(source) || source;
-                        }
-                    }
-
-                    // Traduzione per price_mkt_type usando getTranslation diretta
-                    if (col === '$price_mkt_type' && val) {
-                        displayVal = getTranslation(val) || val;
-                    }
-
-                    if (col === 'market' && val && typeof val === 'object') {
-                        try {
-                            // Format as "HH:mm - HH:mm"
-                            const start = new Date(val.start);
-                            const end = new Date(val.end);
-                            const pad = (n) => String(n).padStart(2, '0');
-                            displayVal = `${pad(start.getHours())}:${pad(start.getMinutes())} - ${pad(end.getHours())}:${pad(end.getMinutes())}`;
-                        } catch (e) {
-                            displayVal = 'Error';
-                        }
-                    }
-
-                    // Differential update
-                    const prevVal = lastRenderedData[ticker] ? lastRenderedData[ticker][col] : undefined;
-                    const isPriceOrExchangePrev = col.toLowerCase().includes('price') || col.toLowerCase().includes('exchange') || col === '$price_cost' || col === '$price_mkt' || col === '$exchange_cost';
-                    const decimalsPrev = isPriceOrExchangePrev ? 3 : 2;
-                    const normalizedPrev = prevVal !== undefined ? (typeof prevVal === 'number' ? prevVal.toLocaleString(undefined, { minimumFractionDigits: decimalsPrev, maximumFractionDigits: decimalsPrev }) : prevVal) : null;
-
-                    if (isNewRow) {
-                        if (index === 0) {
-                            const span = document.createElement('span');
-                            span.textContent = displayVal;
-                            span.style.cursor = 'pointer';
-                            span.style.color = '#000';
-                            span.style.textDecoration = 'underline';
-                            span.onclick = (e) => {
-                                e.stopPropagation();
-                                const code = item.id_instrument || item.Ticker || val;
-                                openPriceGraph(code);
-                            };
-                            td.appendChild(span);
-                        } else if (col === 'instrument_description') {
-                            const span = document.createElement('span');
-                            span.textContent = displayVal;
-                            span.style.cursor = 'pointer';
-                            span.style.color = '#000';
-                            span.style.textDecoration = 'underline';
-                            span.onclick = (e) => {
-                                e.stopPropagation();
-                                const code = item.id_instrument || item.Ticker || val;
-                                openInstrumentDetails(code);
-                            };
-                            td.appendChild(span);
-                        } else if (col === 'code_market' || col === 'price_mkt_type') {
-                            td.innerHTML = displayVal;
-                        } else {
-                            td.textContent = displayVal;
-                            if (typeof val === 'number') {
-                                td.style.textAlign = 'right';
-                                if (col === 'M/P' || col === 'M/P%') {
-                                    td.style.color = val >= 0 ? '#1a7a1a' : '#cc0000';
+                                const btns = td.querySelectorAll('button');
+                                if (btns.length >= 2) {
+                                    btns[0].onclick = (e) => {
+                                        e.stopPropagation();
+                                        openTrade(item, 'buy');
+                                    };
+                                    btns[1].onclick = (e) => {
+                                        e.stopPropagation();
+                                        openTrade(item, 'sell');
+                                    };
                                 }
                             }
-                            if (col === 'market') td.style.fontFamily = "'Courier New', Courier, monospace";
+                            return;
+                        }
 
-                            // Make price_mkt and exchange_mkt editable
-                            if (col === '$price_mkt' || col === '$exchange_mkt') {
-                                td.contentEditable = "true";
-                                td.style.backgroundColor = "rgba(0,0,0,0.02)";
-                                td.onblur = (e) => handleCellEdit(ticker, col, e.target.textContent);
-                                td.onkeydown = (e) => { if (e.key === 'Enter') { e.preventDefault(); e.target.blur(); } };
+                        let val = item[col];
+                        let displayVal = '';
+
+                        if (index === 0) {
+                            // Prima colonna: mostra id_instrument come ticker
+                            displayVal = item['id_instrument'] || item['Ticker'] || val || '';
+                        } else if (val !== undefined && val !== null) {
+                            const colDescription = getTranslation(col) || col;
+                            const isPercentageCol = colDescription.includes('%');
+
+                            if (typeof val === 'number') {
+                                if (isPercentageCol && Math.abs(val) > 5000) {
+                                    displayVal = '--';
+                                } else {
+                                    const isPriceOrExchange = col.toLowerCase().includes('price') || col.toLowerCase().includes('exchange') || col === '$price_cost' || col === '$price_mkt' || col === '$exchange_cost';
+                                    const isMinusPlusPercent = col === 'M/P%';
+                                    const decimals = (isMinusPlusPercent || isPriceOrExchange) ? 3 : 2;
+                                    displayVal = val.toLocaleString(undefined, { minimumFractionDigits: decimals, maximumFractionDigits: decimals });
+                                }
+                            } else {
+                                displayVal = String(val);
                             }
                         }
-                        tr.appendChild(td);
-                    } else {
-                        if (displayVal !== td.textContent && normalizedPrev !== displayVal) {
+
+                        // Traduzione per code_market usando dom.code_market:
+                        if (col === 'code_market') {
+                            const translatedMarket = getTranslation(`dom.code_market:${val}`) || val;
+                            displayVal = translatedMarket;
+
+                            const th = item.market;
+
+                            // Determina lo stato del mercato dal campo "fase"
+                            // int.fasemarket.open   -> verde
+                            // int.fasemarket.close  -> rosso
+                            // int.fasemarket.unknown (o assente/altro) -> giallo
+                            let statusClass = 'status-unknown'; // Default giallo
+                            let statusTitle = getTranslation('int.fasemarket.unknown') || 'Sconosciuto';
+
+                            if (th && typeof th === 'object' && th.fase) {
+                                if (th.fase === 'int.fasemarket.open') {
+                                    statusClass = 'status-open';
+                                    statusTitle = getTranslation('int.fasemarket.open') || 'Aperto';
+                                } else if (th.fase === 'int.fasemarket.close') {
+                                    statusClass = 'status-closed';
+                                    statusTitle = getTranslation('int.fasemarket.close') || 'Chiuso';
+                                } else {
+                                    // int.fasemarket.unknown o qualsiasi altro valore
+                                    statusClass = 'status-unknown';
+                                    statusTitle = getTranslation('int.fasemarket.unknown') || 'Sconosciuto';
+                                }
+                            }
+
+                            // Dettaglio fase: aggiunge la traduzione di market.$price_type
+                            if (th && typeof th === 'object' && th['$price_type']) {
+                                const priceTypeLabel = getTranslation(th['$price_type']);
+                                if (priceTypeLabel) {
+                                    statusTitle = `${statusTitle} - ${priceTypeLabel}`;
+                                }
+                            }
+
+                            const indicator = `<span class="status-circle ${statusClass}" title="${statusTitle}"></span>`;
+                            displayVal = displayVal + indicator;
+                        }
+
+                        // Colonna Quotazione ($price_type): mostra la traduzione del valore di $price_type
+                        // contenuto nel blocco "market" dell'item
+                        if (col === '$price_type') {
+                            const mk = item.market;
+                            const mkType = (mk && typeof mk === 'object') ? mk['$price_type'] : null;
+                            const source = mkType || val;
+                            if (source) {
+                                displayVal = getTranslation(source) || source;
+                            }
+                        }
+
+                        // Traduzione per price_mkt_type usando getTranslation diretta
+                        if (col === '$price_mkt_type' && val) {
+                            displayVal = getTranslation(val) || val;
+                        }
+
+                        if (col === 'market' && val && typeof val === 'object') {
+                            try {
+                                // Format as "HH:mm - HH:mm"
+                                const start = new Date(val.start);
+                                const end = new Date(val.end);
+                                const pad = (n) => String(n).padStart(2, '0');
+                                displayVal = `${pad(start.getHours())}:${pad(start.getMinutes())} - ${pad(end.getHours())}:${pad(end.getMinutes())}`;
+                            } catch (e) {
+                                displayVal = 'Error';
+                            }
+                        }
+
+                        // Differential update
+                        const prevVal = lastRenderedData[ticker] ? lastRenderedData[ticker][col] : undefined;
+                        const isPriceOrExchangePrev = col.toLowerCase().includes('price') || col.toLowerCase().includes('exchange') || col === '$price_cost' || col === '$price_mkt' || col === '$exchange_cost';
+                        const decimalsPrev = isPriceOrExchangePrev ? 3 : 2;
+                        const normalizedPrev = prevVal !== undefined ? (typeof prevVal === 'number' ? prevVal.toLocaleString(undefined, { minimumFractionDigits: decimalsPrev, maximumFractionDigits: decimalsPrev }) : prevVal) : null;
+
+                        if (isNewRow) {
                             if (index === 0) {
-                                const span = td.querySelector('span');
-                                if (span) span.textContent = displayVal;
-                                else td.textContent = displayVal;
+                                const span = document.createElement('span');
+                                span.textContent = displayVal;
+                                span.style.cursor = 'pointer';
+                                span.style.color = '#000';
+                                span.style.textDecoration = 'underline';
+                                span.onclick = (e) => {
+                                    e.stopPropagation();
+                                    const code = item.id_instrument || item.Ticker || val;
+                                    openPriceGraph(code);
+                                };
+                                td.appendChild(span);
                             } else if (col === 'instrument_description') {
-                                const span = td.querySelector('span');
-                                if (span) span.textContent = displayVal;
-                                else td.textContent = displayVal;
+                                const span = document.createElement('span');
+                                span.textContent = displayVal;
+                                span.style.cursor = 'pointer';
+                                span.style.color = '#000';
+                                span.style.textDecoration = 'underline';
+                                span.onclick = (e) => {
+                                    e.stopPropagation();
+                                    const code = item.id_instrument || item.Ticker || val;
+                                    openInstrumentDetails(code);
+                                };
+                                td.appendChild(span);
                             } else if (col === 'code_market' || col === 'price_mkt_type') {
                                 td.innerHTML = displayVal;
                             } else {
                                 td.textContent = displayVal;
-                                if (typeof val === 'number' && (col === 'M/P' || col === 'M/P%')) {
-                                    td.style.color = val >= 0 ? '#1a7a1a' : '#cc0000';
+                                if (typeof val === 'number') {
+                                    td.style.textAlign = 'right';
+                                    if (col === 'M/P' || col === 'M/P%') {
+                                        td.style.color = val >= 0 ? '#1a7a1a' : '#cc0000';
+                                    }
+                                }
+                                if (col === 'market') td.style.fontFamily = "'Courier New', Courier, monospace";
+
+                                // Make price_mkt and exchange_mkt editable
+                                if (col === '$price_mkt' || col === '$exchange_mkt') {
+                                    td.contentEditable = "true";
+                                    td.style.backgroundColor = "rgba(0,0,0,0.02)";
+                                    td.onblur = (e) => handleCellEdit(ticker, col, e.target.textContent);
+                                    td.onkeydown = (e) => { if (e.key === 'Enter') { e.preventDefault(); e.target.blur(); } };
                                 }
                             }
-                            td.classList.remove('cell-changed', 'cell-price-up', 'cell-price-down');
-                            void td.offsetWidth; // Trigger reflow
+                            tr.appendChild(td);
+                        } else {
+                            if (displayVal !== td.textContent && normalizedPrev !== displayVal) {
+                                if (index === 0) {
+                                    const span = td.querySelector('span');
+                                    if (span) span.textContent = displayVal;
+                                    else td.textContent = displayVal;
+                                } else if (col === 'instrument_description') {
+                                    const span = td.querySelector('span');
+                                    if (span) span.textContent = displayVal;
+                                    else td.textContent = displayVal;
+                                } else if (col === 'code_market' || col === 'price_mkt_type') {
+                                    td.innerHTML = displayVal;
+                                } else {
+                                    td.textContent = displayVal;
+                                    if (typeof val === 'number' && (col === 'M/P' || col === 'M/P%')) {
+                                        td.style.color = val >= 0 ? '#1a7a1a' : '#cc0000';
+                                    }
+                                }
+                                td.classList.remove('cell-changed', 'cell-price-up', 'cell-price-down');
+                                void td.offsetWidth; // Trigger reflow
 
-                            if (col === '$price_mkt') {
-                                const prevValNum = parseFloat(prevVal);
-                                const newValNum = parseFloat(item[col]);
-                                if (!isNaN(prevValNum) && !isNaN(newValNum)) {
-                                    if (newValNum > prevValNum) {
-                                        td.classList.add('cell-price-up');
-                                    } else if (newValNum < prevValNum) {
-                                        td.classList.add('cell-price-down');
+                                if (col === '$price_mkt') {
+                                    const prevValNum = parseFloat(prevVal);
+                                    const newValNum = parseFloat(item[col]);
+                                    if (!isNaN(prevValNum) && !isNaN(newValNum)) {
+                                        if (newValNum > prevValNum) {
+                                            td.classList.add('cell-price-up');
+                                        } else if (newValNum < prevValNum) {
+                                            td.classList.add('cell-price-down');
+                                        } else {
+                                            td.classList.add('cell-changed');
+                                        }
                                     } else {
                                         td.classList.add('cell-changed');
                                     }
-                                } else {
+                                } else if (col !== 'code_market' && col !== 'price_mkt_type') {
                                     td.classList.add('cell-changed');
                                 }
-                            } else if (col !== 'code_market' && col !== 'price_mkt_type') {
-                                td.classList.add('cell-changed');
+                                console.log(`[Diff] Updated ${ticker}.${col}: ${normalizedPrev} -> ${displayVal}`);
                             }
-                            console.log(`[Diff] Updated ${ticker}.${col}: ${normalizedPrev} -> ${displayVal}`);
                         }
-                    }
-                });
+                    });
 
-                // Track state
-                if (!lastRenderedData[ticker]) lastRenderedData[ticker] = {};
-                lastRenderedData[ticker] = JSON.parse(JSON.stringify(item));
-            });
+                    // Track state
+                    if (!lastRenderedData[ticker]) lastRenderedData[ticker] = {};
+                    lastRenderedData[ticker] = JSON.parse(JSON.stringify(item));
+                });
+            }
 
             renderFooter(displayData);
             updateSellHighlights();
