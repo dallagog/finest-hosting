@@ -4,7 +4,7 @@
 <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Market 0.1</title>
+    <title>Market 0.2</title>
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
     <script src="js/dashboard-shared.js"></script>
     <link rel="icon" type="image/png" href="images/icon-finest.png">
@@ -989,6 +989,46 @@
             }
         }
 
+        async function loadClassificationJson() {
+            const paths = ['classification.json', 'data/classification.json', 'config/classification.json', 'lang/classification.json'];
+            for (const p of paths) {
+                try {
+                    const resp = await fetch(p);
+                    if (!resp.ok) continue;
+                    let jsonData = await resp.json();
+                    if (jsonData && !Array.isArray(jsonData) && Array.isArray(jsonData.classification)) {
+                        jsonData = jsonData.classification;
+                    }
+                    let list = [];
+                    if (Array.isArray(jsonData)) {
+                        list = jsonData;
+                    } else if (jsonData && typeof jsonData === 'object') {
+                        list = Object.keys(jsonData).map(k => {
+                            const v = jsonData[k];
+                            return (v && typeof v === 'object') ? Object.assign({ id_instrument: v.id_instrument || k }, v) : { id_instrument: k, value: v };
+                        });
+                    }
+                    if (list.length > 0) {
+                        list.forEach(cItem => {
+                            if (cItem && cItem.id_instrument) {
+                                classificationMap[cItem.id_instrument] = Object.assign({}, classificationMap[cItem.id_instrument] || {}, cItem);
+                                classificationMap[normalizeInstrumentId(cItem.id_instrument)] = Object.assign({}, classificationMap[normalizeInstrumentId(cItem.id_instrument)] || {}, cItem);
+                            }
+                        });
+                        try { localStorage.setItem('classificationMap', JSON.stringify(classificationMap)); } catch (e) { }
+                        populateGroupingSelect(list);
+                        if (portfolioData.length > 0 && currentGroup) {
+                            renderTable();
+                        }
+                        return list;
+                    }
+                } catch (e) {
+                    // try next candidate path
+                }
+            }
+            return [];
+        }
+
         async function loadLanguageFile(langCode) {
             try {
                 const response = await fetch(`lang/${langCode}.json`);
@@ -1245,22 +1285,7 @@
             saveMarketCache();
 
             let parsedClassList = [];
-            if (classification) {
-                let cList = classification;
-                if (typeof cList === 'string') {
-                    try { cList = JSON.parse(cList.replace(/'/g, '"')); } catch (e) { cList = []; }
-                }
-                if (Array.isArray(cList)) {
-                    parsedClassList = cList;
-                    cList.forEach(cItem => {
-                        if (cItem && cItem.id_instrument) {
-                            classificationMap[cItem.id_instrument] = cItem;
-                            classificationMap[normalizeInstrumentId(cItem.id_instrument)] = cItem;
-                        }
-                    });
-                    try { localStorage.setItem('classificationMap', JSON.stringify(classificationMap)); } catch (e) { }
-                }
-            } else if (Object.keys(classificationMap).length === 0) {
+            if (Object.keys(classificationMap).length === 0) {
                 try {
                     const cachedMap = localStorage.getItem('classificationMap');
                     if (cachedMap) {
@@ -1271,6 +1296,22 @@
                         }
                     }
                 } catch (e) { }
+            }
+            if (classification) {
+                let cList = classification;
+                if (typeof cList === 'string') {
+                    try { cList = JSON.parse(cList.replace(/'/g, '"')); } catch (e) { cList = []; }
+                }
+                if (Array.isArray(cList)) {
+                    parsedClassList = cList;
+                    cList.forEach(cItem => {
+                        if (cItem && cItem.id_instrument) {
+                            classificationMap[cItem.id_instrument] = Object.assign({}, classificationMap[cItem.id_instrument] || {}, cItem);
+                            classificationMap[normalizeInstrumentId(cItem.id_instrument)] = Object.assign({}, classificationMap[normalizeInstrumentId(cItem.id_instrument)] || {}, cItem);
+                        }
+                    });
+                    try { localStorage.setItem('classificationMap', JSON.stringify(classificationMap)); } catch (e) { }
+                }
             }
 
             if (portfolioData.length > 0) {
@@ -3571,6 +3612,7 @@
 
                 await initializeLanguages();
                 await loadTranslations(credentials.language);
+                await loadClassificationJson();
                 await loadCurrencies(credentials.language);
                 updateUserInfo();
 
