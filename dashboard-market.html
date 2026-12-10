@@ -989,42 +989,83 @@
             }
         }
 
-        async function loadClassificationJson() {
-            const paths = ['classification.json', 'data/classification.json', 'config/classification.json', 'lang/classification.json'];
-            for (const p of paths) {
+        function normalizeClassificationPayload(rawClass) {
+            let jsonData = rawClass;
+            if (typeof jsonData === 'string') {
                 try {
-                    const resp = await fetch(p);
-                    if (!resp.ok) continue;
-                    let jsonData = await resp.json();
-                    if (jsonData && !Array.isArray(jsonData) && Array.isArray(jsonData.classification)) {
-                        jsonData = jsonData.classification;
-                    }
-                    let list = [];
-                    if (Array.isArray(jsonData)) {
-                        list = jsonData;
-                    } else if (jsonData && typeof jsonData === 'object') {
-                        list = Object.keys(jsonData).map(k => {
-                            const v = jsonData[k];
-                            return (v && typeof v === 'object') ? Object.assign({ id_instrument: v.id_instrument || k }, v) : { id_instrument: k, value: v };
-                        });
-                    }
-                    if (list.length > 0) {
-                        list.forEach(cItem => {
-                            if (cItem && cItem.id_instrument) {
-                                classificationMap[cItem.id_instrument] = Object.assign({}, classificationMap[cItem.id_instrument] || {}, cItem);
-                                classificationMap[normalizeInstrumentId(cItem.id_instrument)] = Object.assign({}, classificationMap[normalizeInstrumentId(cItem.id_instrument)] || {}, cItem);
-                            }
-                        });
-                        try { localStorage.setItem('classificationMap', JSON.stringify(classificationMap)); } catch (e) { }
-                        populateGroupingSelect(list);
-                        if (portfolioData.length > 0 && currentGroup) {
-                            renderTable();
-                        }
-                        return list;
-                    }
+                    jsonData = JSON.parse(jsonData);
                 } catch (e) {
-                    // try next candidate path
+                    try {
+                        jsonData = JSON.parse(jsonData.replace(/'/g, '"'));
+                    } catch (e2) {
+                        return [];
+                    }
                 }
+            }
+            if (jsonData && !Array.isArray(jsonData) && Array.isArray(jsonData.classification)) {
+                jsonData = jsonData.classification;
+            }
+            if (Array.isArray(jsonData)) return jsonData;
+            if (jsonData && typeof jsonData === 'object') {
+                return Object.keys(jsonData).map(k => {
+                    const v = jsonData[k];
+                    return (v && typeof v === 'object')
+                        ? Object.assign({ id_instrument: v.id_instrument || k }, v)
+                        : { id_instrument: k, value: v };
+                });
+            }
+            return [];
+        }
+
+        function applyClassificationList(list) {
+            if (!Array.isArray(list) || list.length === 0) return [];
+            list.forEach(cItem => {
+                if (cItem && cItem.id_instrument) {
+                    const normId = normalizeInstrumentId(cItem.id_instrument);
+                    classificationMap[cItem.id_instrument] = Object.assign(
+                        {},
+                        classificationMap[cItem.id_instrument] || {},
+                        cItem
+                    );
+                    classificationMap[normId] = Object.assign(
+                        {},
+                        classificationMap[normId] || {},
+                        cItem
+                    );
+                }
+            });
+            try {
+                localStorage.setItem('classificationMap', JSON.stringify(classificationMap));
+            } catch (e) { }
+            populateGroupingSelect(list);
+            if (portfolioData.length > 0 && currentGroup) {
+                renderTable();
+            }
+            return list;
+        }
+
+        async function loadClassificationJson() {
+            if (!credentials.username) return [];
+            try {
+                const payload = {
+                    username: credentials.username,
+                    token: credentials.token || null,
+                    language: credentials.language || null,
+                    filter: null
+                };
+                const resp = await fetch(`${API_URL}/getclassification`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(payload)
+                });
+                if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
+                const data = await resp.json();
+                if (data && data.status === 'ok' && data.classification) {
+                    const list = normalizeClassificationPayload(data.classification);
+                    return applyClassificationList(list);
+                }
+            } catch (e) {
+                console.error('Error loading /getclassification:', e);
             }
             return [];
         }
@@ -1467,10 +1508,24 @@
                 || null;
         }
 
+        function getGroupValueForItem(item, groupKey) {
+            const clsObj = getClassificationForItem(item);
+            if (clsObj && clsObj[groupKey] !== undefined && clsObj[groupKey] !== null && String(clsObj[groupKey]).trim() !== '') {
+                return String(clsObj[groupKey]).trim();
+            }
+            if (item && item[groupKey] !== undefined && item[groupKey] !== null && String(item[groupKey]).trim() !== '') {
+                return String(item[groupKey]).trim();
+            }
+            return 'int.other';
+        }
+
         function getGroupLabel(groupKey, groupVal) {
             if (groupVal === 'int.other' || groupVal === '---' || groupVal === '' || groupVal === null || groupVal === undefined) {
                 if (groupKey === 'sector') {
                     return getTranslation('dom.sector:---') || getTranslation('int.other') || 'Altro';
+                }
+                if (groupKey === 'industry') {
+                    return getTranslation('dom.industry:---') || getTranslation('int.other') || 'Altro';
                 }
                 return getTranslation('int.other') || 'Altro';
             }
@@ -1664,11 +1719,7 @@
                 lastRenderedData = {};
                 const groupsMap = new Map();
                 displayData.forEach(item => {
-                    const clsObj = getClassificationForItem(item);
-                    const rawGroupVal = (clsObj && clsObj[currentGroup] !== undefined && clsObj[currentGroup] !== null && clsObj[currentGroup] !== '')
-                        ? clsObj[currentGroup]
-                        : (item[currentGroup] !== undefined && item[currentGroup] !== null && item[currentGroup] !== '' ? item[currentGroup] : 'int.other');
-                    const gKey = String(rawGroupVal);
+                    const gKey = getGroupValueForItem(item, currentGroup);
                     if (!groupsMap.has(gKey)) groupsMap.set(gKey, []);
                     groupsMap.get(gKey).push(item);
                 });
