@@ -4,7 +4,7 @@
 <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Dashboard 1.0</title>
+    <title>Dashboard 0.0</title>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js">
     </script>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js">
@@ -972,14 +972,6 @@
                             style="padding:4px 14px; margin:0; font-size:12px; line-height:1.4;">
                             <i class="fa fa-check"></i> <span id="headerApplyText">Applica</span>
                         </button>
-                        <button onclick="openTrendGraph()"
-                            style="padding:4px 14px; margin:0; font-size:12px; line-height:1.4;">
-                            <i class="fa fa-line-chart"></i> <span id="trendTextHeader">Andamentale</span>
-                        </button>
-                        <button onclick="openWalletAssist()"
-                            style="padding:4px 14px; margin:0; font-size:12px; line-height:1.4;">
-                            <i class="fa fa-wallet"></i> <span id="walletAssistTextHeader">Wallet Assist</span>
-                        </button>
                     </div>
                     <span id="dateEvaluationInfo"
                         style="font-size:12px; color:#666; font-weight:400; letter-spacing:0; white-space:nowrap; margin-right:12px;"></span>
@@ -1033,12 +1025,6 @@
                     </div>
                     <div style="display: flex; gap: 15px; margin-top: 15px; flex-wrap: wrap;">
                         <button id="apply-filters" style="flex: 1;">Applica Filtri</button>
-                        <button onclick="openTrendGraph()" style="flex: 1;">
-                            <i class="fa fa-line-chart"></i> <span id="trendText">Andamentale</span>
-                        </button>
-                        <button onclick="openWalletAssist()" style="flex: 1;">
-                            <i class="fa fa-wallet"></i> <span id="walletAssistText">Wallet Assist</span>
-                        </button>
                         <button onclick="loadPDF()" style="flex: 1;">
                             <i class="fa fa-file-pdf-o"></i> <span id="generatePdfText">Genera PDF</span>
                         </button>
@@ -1070,6 +1056,9 @@
                         </button>
                         <button onclick="exportSectionToPDF('portfolio-section', 'portafoglio', this)">
                             <i class="fa-solid fa-file-pdf"></i> PDF
+                        </button>
+                        <button onclick="openWalletAssist()">
+                            <i class="fa fa-wallet"></i> <span id="walletAssistText">Wallet Assist</span>
                         </button>
                         <button id="historicalBtn" onclick="toggleHistorical()" style="margin-left: auto;">
                             <i class="fa fa-history"></i> <span id="historicalText">Storico</span>
@@ -1120,6 +1109,9 @@
                         </button>
                         <button onclick="exportSectionToPDF('profitability-section', 'redditivita', this)">
                             <i class="fa-solid fa-file-pdf"></i> PDF
+                        </button>
+                        <button onclick="openTrendGraph()">
+                            <i class="fa fa-line-chart"></i> <span id="trendText">Andamentale</span>
                         </button>
                     </div>
                     <div id="profitability-table-container" style="overflow-x: auto;">
@@ -1478,15 +1470,11 @@
             if (el = document.getElementById('operationsText')) el.textContent = getTranslation('int.operation');
             if (el = document.getElementById('generatePdfText')) el.textContent = getTranslation('int.pdf.report');
             if (el = document.getElementById('trendText')) el.textContent = getTranslation('int.trend');
-            const trendHeaderEl = document.getElementById('trendTextHeader');
-            if (trendHeaderEl) trendHeaderEl.textContent = getTranslation('int.trend');
 
             const walletAssistLabel = getTranslation('int.wallet.assist');
             if (walletAssistLabel !== 'int.wallet.assist') {
-                ['walletAssistText', 'walletAssistTextHeader'].forEach(id => {
-                    const wEl = document.getElementById(id);
-                    if (wEl) wEl.textContent = walletAssistLabel;
-                });
+                const wEl = document.getElementById('walletAssistText');
+                if (wEl) wEl.textContent = walletAssistLabel;
             }
 
             const applyFiltersText = getTranslation('int.apply.filters');
@@ -3748,282 +3736,6 @@
                 performLocalLogout();
             }
         }
-
-        function openTradingDashboard() {
-            const params = new URLSearchParams({
-                username: credentials.username || "",
-                token: credentials.token || "",
-                language: credentials.language || ""
-            });
-            window.open(`dashboard-market.html?${params.toString()}`, '_blank');
-        }
-
-        function redirectToLogin() {
-            localStorage.clear();
-            window.location.href = 'login.html';
-        }
-
-        // ========== FUNZIONE PER GENERARE INTESTAZIONE PDF ==========
-        function generatePDFHeader(reportType) {
-            const f = (filterData && filterData.Filter) ? filterData.Filter : {};
-            const dateStart = f.date_start || '';
-            const dateEnd = f.date_end || '';
-            const user = credentials.username || localStorage.getItem('username') || '';
-            const lang = credentials.language || localStorage.getItem('language') || 'it_IT';
-            let currency = localStorage.getItem('currency') || 'EUR';
-            const currencyDisplay = document.getElementById('currencyDisplay');
-            if (currencyDisplay && currencyDisplay.textContent && currencyDisplay.textContent !== '-') {
-                const parts = currencyDisplay.textContent.split(' ');
-                currency = parts.length > 1 ? parts[1] : parts[0];
-            }
-
-            const selectedReports = accountsData.filter(a => a.selected).map(a => ({
-                id: a.id_account,
-                description: a.description || a.id_account
-            }));
-
-            const portfolioSelect = document.getElementById('portfolio');
-            let portfolioName = '';
-            if (portfolioSelect) {
-                const selectedOption = portfolioSelect.options[portfolioSelect.selectedIndex];
-                if (selectedOption && selectedOption.value) {
-                    portfolioName = selectedOption.textContent || selectedOption.value;
-                }
-            }
-
-            const profitabilitySelect = document.getElementById('profitability');
-            let profitabilityName = '';
-            if (profitabilitySelect) {
-                const selectedOption = profitabilitySelect.options[profitabilitySelect.selectedIndex];
-                if (selectedOption && selectedOption.value) {
-                    profitabilityName = selectedOption.textContent || selectedOption.value;
-                }
-            }
-
-            const reportLabel = reportType === 'portfolio' ?
-                (getTranslation('int.portfolio') || 'Portafoglio') :
-                (getTranslation('int.profitability') || 'Redditività');
-
-            const userLabel = getTranslation('int.user.label') || 'Utente';
-            const langLabel = getTranslation('int.language') || 'Lingua';
-            const currencyLabel = getTranslation('int.currency') || 'Divisa';
-            const dateStartLabel = getTranslation('int.date.start') || 'Data iniziale';
-            const dateEndLabel = getTranslation('int.date.end') || 'Data finale';
-            const portfolioLabel = getTranslation('int.portfolio') || 'Portafoglio';
-            const profitabilityLabel = getTranslation('int.profitability') || 'Redditività';
-            const reportsLabel = getTranslation('int.reports.selected') || 'Rapporti selezionati';
-            const noReportsLabel = getTranslation('int.no.reports.selected') || 'Nessun rapporto selezionato';
-
-            let headerHTML = `
-                <div class="pdf-header">
-                    <div class="pdf-title">${getTranslation('int.pdf.report') || 'Report'} - ${reportLabel}</div>
-                    <div class="pdf-divider"></div>
-                    <div class="pdf-grid">
-                        <div><span class="label">${userLabel}:</span> <span class="value">${user}</span></div>
-                        <div><span class="label">${langLabel}:</span> <span class="value">${lang}</span></div>
-                        <div><span class="label">${currencyLabel}:</span> <span class="value">${currency}</span></div>
-                        <div><span class="label">${dateStartLabel}:</span> <span class="value">${dateStart}</span></div>
-                        <div><span class="label">${dateEndLabel}:</span> <span class="value">${dateEnd}</span></div>
-                        <div><span class="label">${portfolioLabel}:</span> <span class="value">${portfolioName || '-'}</span></div>
-                        <div><span class="label">${profitabilityLabel}:</span> <span class="value">${profitabilityName || '-'}</span></div>
-                    </div>
-                    <div class="pdf-divider"></div>
-                    <div class="pdf-reports-title">${reportsLabel} <span class="pdf-report-count">(${selectedReports.length})</span></div>
-                    ${selectedReports.length > 0 ? `
-                    <div class="pdf-report-list">
-                        ${selectedReports.map(r => `<span class="pdf-report-item">${r.id}${r.description && r.description !== r.id ? ' - ' + r.description : ''}</span>`).join('')}
-                    </div>
-                    ` : `<div class="pdf-no-reports">${noReportsLabel}</div>`}
-                </div>
-            `;
-
-            return headerHTML;
-        }
-
-        // ========== FUNZIONE ESPORTAZIONE PDF CON INTESTAZIONE ==========
-        async function exportSectionToPDF(sectionId, filename, btn) {
-            const originalText = btn.innerHTML;
-            btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> PDF';
-            btn.disabled = true;
-
-            try {
-                await new Promise(r => setTimeout(r, 100));
-
-                document.body.classList.add('exporting-pdf');
-
-                const element = document.getElementById(sectionId);
-                const reportType = sectionId === 'portfolio-section' ? 'portfolio' : 'profitability';
-                const headerHTML = generatePDFHeader(reportType);
-
-                const headerWrapper = document.createElement('div');
-                headerWrapper.id = 'pdf-header-wrapper';
-                headerWrapper.innerHTML = headerHTML;
-                headerWrapper.style.cssText = 'width: 100%; margin-bottom: 15px;';
-
-                const oldWrapper = document.getElementById('pdf-header-wrapper');
-                if (oldWrapper) oldWrapper.remove();
-
-                element.insertBefore(headerWrapper, element.firstChild);
-
-                const tables = element.querySelectorAll('.data-table');
-                tables.forEach(table => {
-                    const headerRow = table.querySelector('thead tr');
-                    if (headerRow) {
-                        const firstTh = headerRow.querySelector('th:first-child');
-                        if (firstTh) firstTh.style.display = 'none';
-                    }
-                    const rows = table.querySelectorAll('tbody tr');
-                    rows.forEach(row => {
-                        const firstTd = row.querySelector('td:first-child');
-                        if (firstTd) firstTd.style.display = 'none';
-                    });
-                });
-
-                await new Promise(r => setTimeout(r, 200));
-
-                const canvas = await html2canvas(element, {
-                    scale: 2.5,
-                    backgroundColor: '#ffffff',
-                    logging: false,
-                    useCORS: true,
-                    allowTaint: true,
-                    windowWidth: element.scrollWidth,
-                    windowHeight: element.scrollHeight
-                });
-
-                const headerWrapperRemoved = document.getElementById('pdf-header-wrapper');
-                if (headerWrapperRemoved) headerWrapperRemoved.remove();
-
-                tables.forEach(table => {
-                    const headerRow = table.querySelector('thead tr');
-                    if (headerRow) {
-                        const firstTh = headerRow.querySelector('th:first-child');
-                        if (firstTh) firstTh.style.display = '';
-                    }
-                    const rows = table.querySelectorAll('tbody tr');
-                    rows.forEach(row => {
-                        const firstTd = row.querySelector('td:first-child');
-                        if (firstTd) firstTd.style.display = '';
-                    });
-                });
-
-                document.body.classList.remove('exporting-pdf');
-
-                const imgData = canvas.toDataURL('image/jpeg', 0.95);
-                const { jsPDF } = window.jspdf;
-
-                const pdf = new jsPDF({
-                    orientation: 'landscape',
-                    unit: 'mm',
-                    format: 'a4'
-                });
-
-                const pdfWidth = pdf.internal.pageSize.getWidth();
-                const pdfHeight = pdf.internal.pageSize.getHeight();
-
-                const imgProps = pdf.getImageProperties(imgData);
-                const margin = 8;
-
-                const renderWidth = pdfWidth - (margin * 2);
-                const renderHeight = (imgProps.height * renderWidth) / imgProps.width;
-
-                if (renderHeight > (pdfHeight - margin * 2)) {
-                    let heightLeft = renderHeight;
-                    let position = margin;
-                    const usableHeight = pdfHeight - margin * 2;
-
-                    pdf.addImage(imgData, 'JPEG', margin, position, renderWidth, renderHeight);
-                    heightLeft -= usableHeight;
-
-                    while (heightLeft > 0) {
-                        position = position - usableHeight;
-                        pdf.addPage();
-                        pdf.addImage(imgData, 'JPEG', margin, position, renderWidth, renderHeight);
-                        heightLeft -= usableHeight;
-                    }
-                } else {
-                    const x = (pdfWidth - renderWidth) / 2;
-                    const y = (pdfHeight - renderHeight) / 2;
-                    pdf.addImage(imgData, 'JPEG', x, y, renderWidth, renderHeight);
-                }
-
-                pdf.save(filename + '.pdf');
-
-            } catch (error) {
-                console.error("Error exporting PDF:", error);
-                const headerWrapperRemoved = document.getElementById('pdf-header-wrapper');
-                if (headerWrapperRemoved) headerWrapperRemoved.remove();
-                const styleRemoved = document.getElementById('pdf-export-style');
-                if (styleRemoved) styleRemoved.remove();
-                document.body.classList.remove('exporting-pdf');
-
-                const tables = document.querySelectorAll('.data-table');
-                tables.forEach(table => {
-                    const headerRow = table.querySelector('thead tr');
-                    if (headerRow) {
-                        const firstTh = headerRow.querySelector('th:first-child');
-                        if (firstTh) firstTh.style.display = '';
-                    }
-                    const rows = table.querySelectorAll('tbody tr');
-                    rows.forEach(row => {
-                        const firstTd = row.querySelector('td:first-child');
-                        if (firstTd) firstTd.style.display = '';
-                    });
-                });
-
-                alert("Errore durante l'esportazione in PDF");
-            } finally {
-                btn.innerHTML = originalText;
-                btn.disabled = false;
-            }
-        }
-
-        // ========== INITIALIZATION ==========
-        window.addEventListener('load', async () => {
-            if (checkAuthentication()) {
-                await initializeLanguages();
-                await loadTranslations(credentials.language);
-                updatePageTranslations();
-                await updateUserInfo();
-                await loadAccounts();
-                await loadFilter();
-                loadMenu();
-                renderReportsList_patched();
-
-                await Promise.all([
-                    loadPortfolio(),
-                    loadProfitability(),
-                    loadTrend()
-                ]);
-            }
-        });
-
-        async function loadTrend() {
-            try {
-                const payload = {
-                    username: credentials.username || "",
-                    token: credentials.token || "",
-                    language: credentials.language || "",
-                    filter: "",
-                    code: ""
-                };
-                const response = await fetch(`${API_URL}/gettrend`, {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify(payload)
-                });
-                if (!response.ok) throw new Error('HTTP ' + response.status);
-                const data = await response.json();
-                if (data.status === 'ok') {
-                    trendData = data.trend || [];
-                }
-            } catch (error) { console.error('Error loading trend:', error); }
-        }
-
-        document.getElementById('apply-filters')?.addEventListener('click', (e) => {
-            e.preventDefault();
-            applyFiltersAndSave();
-        });
     </script>
 </body>
 
