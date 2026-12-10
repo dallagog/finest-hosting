@@ -4,7 +4,7 @@
 <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Market 0.2</title>
+    <title>Market 0.3</title>
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
     <script src="js/dashboard-shared.js"></script>
     <link rel="icon" type="image/png" href="images/icon-finest.png">
@@ -846,6 +846,7 @@
         let ws = null; // WebSocket reference
         let classificationFilter = [];
         let classificationMap = {};
+        let classificationById = {};
         let currentGroup = null;
         let groupExpandedState = {};
 
@@ -989,7 +990,35 @@
             }
         }
 
+        function getRecordClassificationId(rec) {
+            if (!rec || typeof rec !== 'object') return null;
+            const raw = rec.id_classification ?? rec.classification_id ?? rec.id ?? rec.classification;
+            if (raw === undefined || raw === null || typeof raw === 'object') return null;
+            const s = String(raw).trim();
+            return s !== '' ? s : null;
+        }
+
+        function restoreClassificationCacheIfEmpty() {
+            if (Object.keys(classificationById).length === 0) {
+                try {
+                    const savedById = localStorage.getItem('classificationById');
+                    if (savedById) classificationById = JSON.parse(savedById) || {};
+                } catch (e) {
+                    console.warn('[Classification] Errore lettura classificationById da localStorage:', e);
+                }
+            }
+            if (Object.keys(classificationMap).length === 0) {
+                try {
+                    const savedMap = localStorage.getItem('classificationMap');
+                    if (savedMap) classificationMap = JSON.parse(savedMap) || {};
+                } catch (e) {
+                    console.warn('[Classification] Errore lettura classificationMap da localStorage:', e);
+                }
+            }
+        }
+
         function normalizeClassificationPayload(rawClass) {
+            console.log('[Classification] normalizeClassificationPayload tipo:', typeof rawClass, rawClass);
             let jsonData = rawClass;
             if (typeof jsonData === 'string') {
                 try {
@@ -998,6 +1027,7 @@
                     try {
                         jsonData = JSON.parse(jsonData.replace(/'/g, '"'));
                     } catch (e2) {
+                        console.error('[Classification] Errore parsing JSON classificazione:', e2);
                         return [];
                     }
                 }
@@ -1005,22 +1035,38 @@
             if (jsonData && !Array.isArray(jsonData) && Array.isArray(jsonData.classification)) {
                 jsonData = jsonData.classification;
             }
-            if (Array.isArray(jsonData)) return jsonData;
+            if (Array.isArray(jsonData)) {
+                console.log('[Classification] Normalizzato in Array, elementi:', jsonData.length);
+                return jsonData;
+            }
             if (jsonData && typeof jsonData === 'object') {
-                return Object.keys(jsonData).map(k => {
+                const arr = Object.keys(jsonData).map(k => {
                     const v = jsonData[k];
                     return (v && typeof v === 'object')
-                        ? Object.assign({ id_instrument: v.id_instrument || k }, v)
-                        : { id_instrument: k, value: v };
+                        ? Object.assign({ id: v.id ?? k, id_instrument: v.id_instrument || k }, v)
+                        : { id: k, id_instrument: k, value: v };
                 });
+                console.log('[Classification] Normalizzato da Object in Array, elementi:', arr.length);
+                return arr;
             }
+            console.warn('[Classification] Formato classificazione non riconosciuto:', jsonData);
             return [];
         }
 
         function applyClassificationList(list) {
+            console.log('[Classification] applyClassificationList - elementi:', Array.isArray(list) ? list.length : 0);
             if (!Array.isArray(list) || list.length === 0) return [];
             list.forEach(cItem => {
-                if (cItem && cItem.id_instrument) {
+                if (!cItem || typeof cItem !== 'object') return;
+                const classId = getRecordClassificationId(cItem);
+                if (classId !== null) {
+                    classificationById[classId] = Object.assign(
+                        {},
+                        classificationById[classId] || {},
+                        cItem
+                    );
+                }
+                if (cItem.id_instrument) {
                     const normId = normalizeInstrumentId(cItem.id_instrument);
                     classificationMap[cItem.id_instrument] = Object.assign(
                         {},
@@ -1034,39 +1080,68 @@
                     );
                 }
             });
+            console.log('[Classification] Mappe aggiornate:', {
+                byIdCount: Object.keys(classificationById).length,
+                byInstrumentCount: Object.keys(classificationMap).length,
+                sampleById: Object.entries(classificationById).slice(0, 3),
+                sampleByInstrument: Object.entries(classificationMap).slice(0, 3)
+            });
             try {
+                localStorage.setItem('classificationById', JSON.stringify(classificationById));
                 localStorage.setItem('classificationMap', JSON.stringify(classificationMap));
-            } catch (e) { }
+            } catch (e) {
+                console.warn('[Classification] Errore salvataggio localStorage:', e);
+            }
             populateGroupingSelect(list);
             if (portfolioData.length > 0 && currentGroup) {
+                console.log('[Classification] Aggiornamento tabella con raggruppamento:', currentGroup);
                 renderTable();
             }
             return list;
         }
 
         async function loadClassificationJson() {
-            if (!credentials.username) return [];
+            console.log('========================================');
+            console.log('[Classification] --- Avvio /getclassification ---');
+            if (!credentials.username) {
+                console.warn('[Classification] Username mancante, salto /getclassification');
+                return [];
+            }
             try {
+                const url = `${API_URL}/getclassification`;
                 const payload = {
                     username: credentials.username,
                     token: credentials.token || null,
                     language: credentials.language || null,
                     filter: null
                 };
-                const resp = await fetch(`${API_URL}/getclassification`, {
+                console.log('[Classification] POST URL:', url);
+                console.log('[Classification] Payload:', { ...payload, token: payload.token ? '***' : null });
+
+                const t0 = performance.now();
+                const resp = await fetch(url, {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json' },
                     body: JSON.stringify(payload)
                 });
+                console.log(`[Classification] Risposta HTTP ${resp.status} (${Math.round(performance.now() - t0)} ms)`);
+
                 if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
                 const data = await resp.json();
+                console.log('[Classification] JSON ricevuto da /getclassification:', data);
+
                 if (data && data.status === 'ok' && data.classification) {
                     const list = normalizeClassificationPayload(data.classification);
-                    return applyClassificationList(list);
+                    const applied = applyClassificationList(list);
+                    console.log('[Classification] --- Fine /getclassification OK ---');
+                    return applied;
+                } else {
+                    console.warn('[Classification] Risposta /getclassification senza classification valida:', data);
                 }
             } catch (e) {
-                console.error('Error loading /getclassification:', e);
+                console.error('[Classification] Errore caricamento /getclassification:', e);
             }
+            console.log('========================================');
             return [];
         }
 
@@ -1324,35 +1399,18 @@
             }
 
             saveMarketCache();
+            restoreClassificationCacheIfEmpty();
 
             let parsedClassList = [];
-            if (Object.keys(classificationMap).length === 0) {
-                try {
-                    const cachedMap = localStorage.getItem('classificationMap');
-                    if (cachedMap) {
-                        const objMap = JSON.parse(cachedMap);
-                        if (objMap && typeof objMap === 'object') {
-                            classificationMap = objMap;
-                            parsedClassList = Object.values(objMap);
-                        }
-                    }
-                } catch (e) { }
-            }
             if (classification) {
-                let cList = classification;
-                if (typeof cList === 'string') {
-                    try { cList = JSON.parse(cList.replace(/'/g, '"')); } catch (e) { cList = []; }
+                parsedClassList = normalizeClassificationPayload(classification);
+                if (parsedClassList.length > 0) {
+                    applyClassificationList(parsedClassList);
                 }
-                if (Array.isArray(cList)) {
-                    parsedClassList = cList;
-                    cList.forEach(cItem => {
-                        if (cItem && cItem.id_instrument) {
-                            classificationMap[cItem.id_instrument] = Object.assign({}, classificationMap[cItem.id_instrument] || {}, cItem);
-                            classificationMap[normalizeInstrumentId(cItem.id_instrument)] = Object.assign({}, classificationMap[normalizeInstrumentId(cItem.id_instrument)] || {}, cItem);
-                        }
-                    });
-                    try { localStorage.setItem('classificationMap', JSON.stringify(classificationMap)); } catch (e) { }
-                }
+            } else if (Object.keys(classificationById).length > 0) {
+                parsedClassList = Object.values(classificationById);
+            } else if (Object.keys(classificationMap).length > 0) {
+                parsedClassList = Object.values(classificationMap);
             }
 
             if (portfolioData.length > 0) {
@@ -1500,12 +1558,27 @@
 
 
         function getClassificationForItem(item) {
-            const rawId = item && (item.id_instrument || item.Ticker);
-            if (!rawId) return null;
-            return classificationMap[rawId]
-                || classificationMap[String(rawId)]
-                || classificationMap[normalizeInstrumentId(rawId)]
-                || null;
+            restoreClassificationCacheIfEmpty();
+            if (!item) return null;
+
+            const rawId = item.id_instrument || item.Ticker;
+            const instrLink = rawId
+                ? (classificationMap[rawId]
+                    || classificationMap[String(rawId)]
+                    || classificationMap[normalizeInstrumentId(rawId)]
+                    || null)
+                : null;
+
+            // Incrocia l'id della classificazione dello strumento (o del record collegato) con l'id nel JSON /getclassification
+            const classId = getRecordClassificationId(item) || getRecordClassificationId(instrLink);
+            const jsonRecord = (classId !== null && classificationById[classId])
+                ? classificationById[classId]
+                : null;
+
+            if (jsonRecord || instrLink) {
+                return Object.assign({}, instrLink || {}, jsonRecord || {});
+            }
+            return null;
         }
 
         function getGroupValueForItem(item, groupKey) {
@@ -1550,6 +1623,7 @@
         function populateGroupingSelect(classificationList) {
             const select = document.getElementById('grouping-select');
             if (!select) return;
+            restoreClassificationCacheIfEmpty();
             const prevVal = currentGroup || select.value || '';
             const defaultLabel = getTranslation('int.noselection') || 'Nessun raggruppamento';
 
@@ -1562,6 +1636,7 @@
                     defaultLabel
                 );
             } else {
+                const IGNORED_KEYS = new Set(['id', 'id_classification', 'classification_id', 'id_instrument', 'description', 'name']);
                 select.innerHTML = '';
                 const optDefault = document.createElement('option');
                 optDefault.value = '';
@@ -1572,8 +1647,14 @@
                 if (Array.isArray(classificationFilter) && classificationFilter.length > 0) {
                     keys = [...classificationFilter];
                 } else if (Array.isArray(classificationList) && classificationList.length > 0) {
-                    keys = Object.keys(classificationList[0]).filter(k => k !== 'id_instrument');
+                    keys = Object.keys(classificationList[0]).filter(k => !IGNORED_KEYS.has(k));
+                } else {
+                    const sample = Object.values(classificationById)[0] || Object.values(classificationMap)[0];
+                    if (sample && typeof sample === 'object') {
+                        keys = Object.keys(sample).filter(k => !IGNORED_KEYS.has(k));
+                    }
                 }
+                console.log('[Grouping] Chiavi disponibili per raggruppamento:', keys);
                 keys.forEach(key => {
                     const opt = document.createElement('option');
                     opt.value = key;
@@ -1593,6 +1674,19 @@
             if (expandCheckbox) expandCheckbox.checked = false;
             groupExpandedState = {};
             currentGroup = document.getElementById('grouping-select').value || null;
+            console.log('[Grouping] onGroupingChange -> currentGroup:', currentGroup);
+            if (currentGroup && portfolioData.length > 0) {
+                const debugPreview = portfolioData.slice(0, 5).map(it => {
+                    const cls = getClassificationForItem(it);
+                    return {
+                        id_instrument: it.id_instrument,
+                        classId: getRecordClassificationId(it) || getRecordClassificationId(cls),
+                        resolvedClass: cls,
+                        groupValue: getGroupValueForItem(it, currentGroup)
+                    };
+                });
+                console.log(`[Grouping] Incrocio per "${currentGroup}" (primi 5):`, debugPreview);
+            }
             renderTable();
         }
 
@@ -1671,25 +1765,28 @@
                         label = label.replace('/', '/<br>');
                     }
                     th.innerHTML = label;
-                    th.style.cursor = 'pointer';
-                    th.onclick = () => sortTable(col);
+                    if (col !== 'azioni') {
+                        th.style.cursor = 'pointer';
+                        th.onclick = () => sortTable(col);
+                    } else {
+                        th.style.cursor = 'default';
+                    }
                     if (sortColumn === col) {
                         th.classList.add(sortAscending ? 'sort-asc' : 'sort-desc');
                     }
                     thead.appendChild(th);
                 });
             } else {
-                // Update header classes for sorting
+                // Update header classes for sorting (offset 1 per colonna '#')
                 Array.from(thead.cells).forEach((th, index) => {
-                    const col = tableColumns[index];
+                    if (index === 0) return;
+                    const col = tableColumns[index - 1];
                     th.classList.remove('sort-asc', 'sort-desc');
                     if (sortColumn === col) {
                         th.classList.add(sortAscending ? 'sort-asc' : 'sort-desc');
                     }
                 });
             }
-
-
 
             // Data Rows
             let displayData = portfolioData;
@@ -1734,10 +1831,20 @@
 
                 if (sortColumn) {
                     groupList.sort((a, b) => {
+                        if (sortColumn === tableColumns[0]) {
+                            return sortAscending
+                                ? a.labelName.localeCompare(b.labelName)
+                                : b.labelName.localeCompare(a.labelName);
+                        }
                         const rawA = a.summaryItem[sortColumn];
                         const rawB = b.summaryItem[sortColumn];
-                        const valA = (rawA === undefined || rawA === null || rawA === '') ? 0 : rawA;
-                        const valB = (rawB === undefined || rawB === null || rawB === '') ? 0 : rawB;
+                        const hasA = rawA !== undefined && rawA !== null && rawA !== '';
+                        const hasB = rawB !== undefined && rawB !== null && rawB !== '';
+                        if (!hasA && !hasB) {
+                            return a.labelName.localeCompare(b.labelName);
+                        }
+                        const valA = hasA ? rawA : 0;
+                        const valB = hasB ? rawB : 0;
                         const numA = parseFloat(valA);
                         const numB = parseFloat(valB);
                         if (!isNaN(numA) && !isNaN(numB)) {
@@ -1791,7 +1898,6 @@
                     if (isOpen) {
                         grp.items.forEach(item => {
                             rowNum++;
-                            const ticker = item.id_instrument || item.Ticker || 'unknown';
                             const dTr = document.createElement('tr');
                             const dTdNum = document.createElement('td');
                             dTdNum.textContent = rowNum;
@@ -2146,21 +2252,22 @@
                     if (!lastRenderedData[ticker]) lastRenderedData[ticker] = {};
                     lastRenderedData[ticker] = JSON.parse(JSON.stringify(item));
                 });
+
+                // Rimuove righe non più presenti in displayData (solo in modalità non raggruppata)
+                const currentTickers = displayData.map(i => i.id_instrument || i.Ticker || 'unknown');
+                Array.from(tbody.rows).forEach(row => {
+                    if (!row.id || !row.id.startsWith('row-')) return;
+                    const rowTicker = row.id.replace('row-', '');
+                    if (!currentTickers.includes(rowTicker)) {
+                        console.log(`[Diff] Removing row: ${rowTicker}`);
+                        row.remove();
+                        delete lastRenderedData[rowTicker];
+                    }
+                });
             }
 
             renderFooter(displayData);
             updateSellHighlights();
-
-            // Rimuove righe non più presenti in displayData
-            const currentTickers = displayData.map(i => i.id_instrument || i.Ticker || 'unknown');
-            Array.from(tbody.rows).forEach(row => {
-                const rowTicker = row.id.replace('row-', '');
-                if (!currentTickers.includes(rowTicker)) {
-                    console.log(`[Diff] Removing row: ${rowTicker}`);
-                    row.remove();
-                    delete lastRenderedData[rowTicker];
-                }
-            });
         }
 
         function renderFooter(displayData) {
@@ -2367,6 +2474,8 @@
         }
 
         function sortTable(column) {
+            if (!column || column === 'azioni') return;
+
             if (sortColumn === column) {
                 sortAscending = !sortAscending;
             } else {
@@ -2374,13 +2483,28 @@
                 sortAscending = true;
             }
 
+            console.log(`[Sort] Ordinamento colonna="${column}", asc=${sortAscending}, group="${currentGroup || 'none'}"`);
+
+            const getSortableValue = (item, col) => {
+                if (col === '$price_type') {
+                    const mk = item.market;
+                    const src = (mk && typeof mk === 'object' && mk['$price_type']) ? mk['$price_type'] : item[col];
+                    return src ? (getTranslation(src) || src) : '';
+                }
+                if (col === 'code_market' && item[col]) {
+                    return getTranslation(`dom.code_market:${item[col]}`) || item[col];
+                }
+                if (col === 'market' && item[col] && typeof item[col] === 'object') {
+                    return item[col].start || '';
+                }
+                return item[col];
+            };
+
             portfolioData.sort((a, b) => {
-                const rawA = a[column];
-                const rawB = b[column];
-                // Treat missing/empty values as 0 for sorting
+                const rawA = getSortableValue(a, column);
+                const rawB = getSortableValue(b, column);
                 const valA = (rawA === undefined || rawA === null || rawA === '') ? 0 : rawA;
                 const valB = (rawB === undefined || rawB === null || rawB === '') ? 0 : rawB;
-                // Try numeric comparison if both can be parsed as numbers
                 const numA = parseFloat(valA);
                 const numB = parseFloat(valB);
                 const bothNumbers = !isNaN(numA) && !isNaN(numB);
