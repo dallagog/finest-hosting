@@ -4,7 +4,7 @@
 <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Market 0.3</title>
+    <title>Market 0.2</title>
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
     <script src="js/dashboard-shared.js"></script>
     <link rel="icon" type="image/png" href="images/icon-finest.png">
@@ -1673,8 +1673,15 @@
             const expandCheckbox = document.getElementById('expand-details');
             if (expandCheckbox) expandCheckbox.checked = false;
             groupExpandedState = {};
-            currentGroup = document.getElementById('grouping-select').value || null;
+            const select = document.getElementById('grouping-select');
+            currentGroup = (select && select.value) ? select.value : null;
             console.log('[Grouping] onGroupingChange -> currentGroup:', currentGroup);
+
+            // Pulisce sempre il tbody al cambio modalità raggruppamento per evitare residui di righe gruppo/dettaglio
+            const tbody = document.getElementById('portfolio-body');
+            if (tbody) tbody.innerHTML = '';
+            lastRenderedData = {};
+
             if (currentGroup && portfolioData.length > 0) {
                 const debugPreview = portfolioData.slice(0, 5).map(it => {
                     const cls = getClassificationForItem(it);
@@ -1985,6 +1992,13 @@
                     }
                 });
             } else {
+                // Se erano presenti righe di gruppo/dettaglio senza id row-..., puliscile
+                Array.from(tbody.rows).forEach(row => {
+                    if (!row.id || !row.id.startsWith('row-')) {
+                        row.remove();
+                    }
+                });
+
                 let rowNum = 0;
                 displayData.forEach(item => {
                     rowNum++;
@@ -2155,9 +2169,6 @@
 
                         // Differential update
                         const prevVal = lastRenderedData[ticker] ? lastRenderedData[ticker][col] : undefined;
-                        const isPriceOrExchangePrev = col.toLowerCase().includes('price') || col.toLowerCase().includes('exchange') || col === '$price_cost' || col === '$price_mkt' || col === '$exchange_cost';
-                        const decimalsPrev = isPriceOrExchangePrev ? 3 : 2;
-                        const normalizedPrev = prevVal !== undefined ? (typeof prevVal === 'number' ? prevVal.toLocaleString(undefined, { minimumFractionDigits: decimalsPrev, maximumFractionDigits: decimalsPrev }) : prevVal) : null;
 
                         if (isNewRow) {
                             if (index === 0) {
@@ -2206,7 +2217,8 @@
                             }
                             tr.appendChild(td);
                         } else {
-                            if (displayVal !== td.textContent && normalizedPrev !== displayVal) {
+                            const currentCellVal = (col === 'code_market' || col === 'price_mkt_type') ? td.innerHTML : td.textContent;
+                            if (displayVal !== currentCellVal) {
                                 if (index === 0) {
                                     const span = td.querySelector('span');
                                     if (span) span.textContent = displayVal;
@@ -2243,7 +2255,7 @@
                                 } else if (col !== 'code_market' && col !== 'price_mkt_type') {
                                     td.classList.add('cell-changed');
                                 }
-                                console.log(`[Diff] Updated ${ticker}.${col}: ${normalizedPrev} -> ${displayVal}`);
+                                console.log(`[Diff] Updated ${ticker}.${col}: ${prevVal} -> ${displayVal}`);
                             }
                         }
                     });
@@ -2378,7 +2390,10 @@
             if (!item) return;
 
             const val = parseLocaleNumber(newValue);
-            if (isNaN(val)) return;
+            if (isNaN(val) || val <= 0) {
+                renderTable();
+                return;
+            }
 
             // Il blur senza modifiche reali non deve toccare il dato (la cella mostra 3 decimali)
             const current = toNum(item[col]);
