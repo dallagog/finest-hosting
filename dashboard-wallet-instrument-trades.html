@@ -4,7 +4,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Instrument Trade Details 0.2</title>
+    <title>Trade Details 0.1</title>
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
     <link rel="icon" type="image/png" href="images/icon-finest.png">
     <style>
@@ -201,6 +201,69 @@
             }
         }
 
+        .bulk-actions-bar {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            margin-bottom: 15px;
+            padding: 10px 14px;
+            background: #f9f9f9;
+            border: 1px solid #ddd;
+            border-radius: 6px;
+        }
+
+        .bulk-actions-bar label {
+            font-size: 0.8rem;
+            font-weight: 700;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+        }
+
+        .bulk-select {
+            padding: 6px 12px;
+            font-family: 'Orbitron', sans-serif;
+            font-size: 12px;
+            border: 1px solid #000;
+            border-radius: 4px;
+            background: #fff;
+            color: #000;
+            cursor: pointer;
+            min-width: 180px;
+        }
+
+        .btn-execute {
+            padding: 6px 16px;
+            background: #000;
+            color: #fff;
+            border: 1px solid #000;
+            border-radius: 4px;
+            cursor: pointer;
+            font-family: 'Orbitron', sans-serif;
+            font-size: 11px;
+            font-weight: bold;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            transition: all 0.2s;
+        }
+
+        .btn-execute:hover:not(:disabled) {
+            background: #333;
+        }
+
+        .btn-execute:disabled {
+            background: #ccc;
+            border-color: #bbb;
+            color: #666;
+            cursor: not-allowed;
+        }
+
+        .selected-counter {
+            margin-left: auto;
+            font-size: 0.75rem;
+            font-weight: 600;
+            color: #555;
+        }
+
         table {
             width: 100%;
             border-collapse: collapse;
@@ -223,6 +286,25 @@
             cursor: pointer;
             user-select: none;
             position: relative;
+        }
+
+        th.col-checkbox,
+        td.col-checkbox {
+            width: 40px;
+            text-align: center;
+            cursor: default;
+        }
+
+        th.col-checkbox:hover {
+            background-color: #f0f0f0;
+        }
+
+        input[type="checkbox"].trade-checkbox {
+            width: 16px;
+            height: 16px;
+            cursor: pointer;
+            accent-color: #000;
+            vertical-align: middle;
         }
 
         th:hover {
@@ -256,6 +338,10 @@
             background: #f0f0f0;
         }
 
+        tbody tr.row-selected {
+            background: #e8eef5 !important;
+        }
+
         tbody tr[draggable="true"] {
             cursor: move;
         }
@@ -277,23 +363,6 @@
             border-radius: 4px;
             text-align: center;
             margin: 20px 0;
-        }
-
-        .btn-delete {
-            padding: 5px 10px;
-            background: #ff4444;
-            color: white;
-            border: none;
-            border-radius: 4px;
-            cursor: pointer;
-            font-family: 'Orbitron', sans-serif;
-            font-size: 10px;
-            text-transform: uppercase;
-            transition: background 0.3s;
-        }
-
-        .btn-delete:hover {
-            background: #cc0000;
         }
 
         .currency-toggle {
@@ -395,6 +464,7 @@
         let currencyMode = 'eval'; // 'eval' = divisa valutazione, 'instr' = divisa strumento
         let evalCurrency = '';    // divisa di valutazione (da URL param)
         let instrCurrency = '';   // divisa nativa dell'instrument (estratta dai dati)
+        let selectedTradeIds = new Set(); // ID operazioni selezionate
 
         // Get URL parameters
         function getURLParams() {
@@ -412,7 +482,6 @@
 
             evalCurrency = urlParams.currency || '';
 
-            // Pre-popola la divisa nativa dell'instrument se passata dall'URL
             if (urlParams.instr_currency) {
                 instrCurrency = urlParams.instr_currency;
             }
@@ -424,7 +493,6 @@
                 const currency = evalCurrency ? `#${evalCurrency}` : '';
                 urlParams.code = `${account}${level}:${instrument}${currency}`;
             } else if (urlParams.code) {
-                // Estrai evalCurrency dal code se non già in urlParams
                 const m = urlParams.code.match(/:([^#]+)(?:#(.+))?$/);
                 if (m && m[2]) evalCurrency = evalCurrency || m[2];
             }
@@ -523,13 +591,10 @@
             const instrument = urlParams.id_instrument || '';
 
             if (!account && !instrument) {
-                // code già passato direttamente
                 if (mode === 'eval' && evalCurrency) {
-                    // Assicurati che contenga #currency
                     const base = urlParams.code.replace(/#[^:]*$/, '');
                     return `${base}#${evalCurrency}`;
                 } else if (mode === 'instr') {
-                    // Rimuovi il suffisso #currency dall'ultimo segmento
                     return urlParams.code.replace(/#[^:]*$/, '');
                 }
                 return urlParams.code || '';
@@ -539,7 +604,6 @@
                 const currency = evalCurrency ? `#${evalCurrency}` : '';
                 return `${account}${level}:${instrument}${currency}`;
             } else {
-                // Divisa nativa: nessun suffisso #currency
                 return `${account}${level}:${instrument}`;
             }
         }
@@ -551,7 +615,6 @@
             btnInstr.textContent = instrCurrency || '?';
             btnEval.classList.toggle('active', currencyMode === 'eval');
             btnInstr.classList.toggle('active', currencyMode === 'instr');
-            // Mostra il toggle solo se le due valute sono diverse
             const toggle = document.getElementById('currencyToggle');
             toggle.style.display = (instrCurrency && instrCurrency !== evalCurrency) ? 'flex' : 'none';
         }
@@ -561,7 +624,6 @@
             currencyMode = mode;
             updateToggleUI();
             urlParams.code = buildCode(mode);
-            // Mostra spinner
             document.getElementById('content').innerHTML = `<div class="loading"><div class="spinner"></div><p>${getTranslation('int.loading.data') || 'Caricamento...'}</p></div>`;
             await loadWalletData();
         }
@@ -597,10 +659,7 @@
                 if (!response.ok) throw new Error('HTTP ' + response.status);
                 const data = await response.json();
 
-                console.log('Error loading wallet data:', data);
-
                 if (data.status === 'ok' && data.trade) {
-                    // Estrai divisa nativa dell'instrument dal primo trade
                     if (data.trade.length > 0) {
                         const firstTrade = data.trade[0];
                         const rawCurr = firstTrade.instrument?.id_currency
@@ -612,6 +671,7 @@
                             updateToggleUI();
                         }
                     }
+                    selectedTradeIds.clear();
                     displayWalletData(data.trade);
                 } else {
                     showError('Portfolio details not available');
@@ -632,12 +692,10 @@
 
             let valStr = String(value);
 
-            // Gestione oggetti "valore divisa"
             if (typeof value === 'object') {
                 if (value.valore !== undefined) valStr = String(value.valore);
                 else if (value.value !== undefined) valStr = String(value.value);
             } else if (typeof value === 'string' && value.includes(':')) {
-                // Gestione formato stringa "100.00:EUR"
                 valStr = value.split(':')[0];
             }
 
@@ -720,11 +778,66 @@
                 const row = executedTrades.splice(draggedRowIndex, 1)[0];
                 executedTrades.splice(index, 0, row);
 
-                // Update the full data array
                 currentWalletData = currentWalletData.filter(t => t.trade !== 'True').concat(executedTrades);
                 displayWalletData(currentWalletData, true);
             }
             return false;
+        }
+
+        // Gestione selezione singola e multipla
+        function toggleSelectAll(checkbox) {
+            const rowCheckboxes = document.querySelectorAll('.row-trade-checkbox');
+            selectedTradeIds.clear();
+
+            rowCheckboxes.forEach(cb => {
+                cb.checked = checkbox.checked;
+                const tr = cb.closest('tr');
+                if (checkbox.checked) {
+                    selectedTradeIds.add(cb.value);
+                    if (tr) tr.classList.add('row-selected');
+                } else {
+                    if (tr) tr.classList.remove('row-selected');
+                }
+            });
+
+            updateBulkActionUI();
+        }
+
+        function toggleSelectRow(checkbox) {
+            const tr = checkbox.closest('tr');
+            if (checkbox.checked) {
+                selectedTradeIds.add(checkbox.value);
+                if (tr) tr.classList.add('row-selected');
+            } else {
+                selectedTradeIds.delete(checkbox.value);
+                if (tr) tr.classList.remove('row-selected');
+            }
+
+            updateBulkActionUI();
+        }
+
+        function updateBulkActionUI() {
+            const rowCheckboxes = document.querySelectorAll('.row-trade-checkbox');
+            const selectAllCb = document.getElementById('selectAllTrades');
+            const executeBtn = document.getElementById('btnExecuteBulkAction');
+            const actionSelect = document.getElementById('bulkActionSelect');
+            const counterEl = document.getElementById('selectedCounter');
+
+            const total = rowCheckboxes.length;
+            const selectedCount = selectedTradeIds.size;
+
+            if (selectAllCb) {
+                selectAllCb.checked = total > 0 && selectedCount === total;
+                selectAllCb.indeterminate = selectedCount > 0 && selectedCount < total;
+            }
+
+            if (counterEl) {
+                counterEl.textContent = `${selectedCount} / ${total} selezionati`;
+            }
+
+            if (executeBtn && actionSelect) {
+                executeBtn.disabled = selectedCount === 0 || !actionSelect.value;
+            }
         }
 
         function displayWalletData(walletData, skipReset = false) {
@@ -742,7 +855,6 @@
             titleElement.style.textDecoration = 'underline';
             titleElement.onclick = () => openInstrumentDataEntry(instrumentCode);
 
-            // Find if break_even, time_mean_description and data_media_carico are present in any transaction's valutazioni
             let breakEvenVal = null;
             let timeMeanVal = null;
             let dateMeanVal = null;
@@ -794,7 +906,9 @@
                 executedTrades = sortData(executedTrades, currentSort.column, currentSort.direction);
             }
 
-            console.log("Wallet Data (Filtered):", executedTrades);
+            // Mantieni solo gli ID ancora presenti nella vista filtrata
+            const validIds = new Set(executedTrades.map(t => String(t.id_operation)));
+            selectedTradeIds = new Set([...selectedTradeIds].filter(id => validIds.has(id)));
 
             const showQuantity = executedTrades.some(t => {
                 const q = parseFloat(t.quantity);
@@ -802,16 +916,33 @@
             });
             const showPrice = executedTrades.some(t => t.price && t.price !== '-');
 
-            let html = `<table>
+            const actionLabel = getTranslation('int.action') || 'Operazioni';
+            const deleteLabel = getTranslation('int.delete') || 'Elimina';
+
+            let html = `
+            <div class="bulk-actions-bar">
+                <label for="bulkActionSelect">${actionLabel}:</label>
+                <select id="bulkActionSelect" class="bulk-select" onchange="updateBulkActionUI()">
+                    <option value="">-- Seleziona --</option>
+                    <option value="delete">${deleteLabel}</option>
+                </select>
+                <button id="btnExecuteBulkAction" class="btn-execute" onclick="executeBulkOperation()" disabled>
+                    Esegui
+                </button>
+                <span id="selectedCounter" class="selected-counter">0 / ${executedTrades.length} selezionati</span>
+            </div>
+            <table>
                 <thead>
                     <tr>
+                        <th class="col-checkbox">
+                            <input type="checkbox" id="selectAllTrades" class="trade-checkbox" title="Seleziona tutti i movimenti" onchange="toggleSelectAll(this)">
+                        </th>
                         <th onclick="handleSort('date')" class="${currentSort.column === 'date' ? (currentSort.direction === 'asc' ? 'sort-asc' : 'sort-desc') : ''}">${getTranslation('int.date') || 'Date'}</th>
                         <th onclick="handleSort('event')" class="${currentSort.column === 'event' ? (currentSort.direction === 'asc' ? 'sort-asc' : 'sort-desc') : ''}">${getTranslation('int.event') || 'Event'}</th>
                         ${showQuantity ? `<th class="col-right ${currentSort.column === 'quantity' ? (currentSort.direction === 'asc' ? 'sort-asc' : 'sort-desc') : ''}" onclick="handleSort('quantity')">${getTranslation('int.quantity') || 'Quantity'}</th>` : ''}
                         ${showPrice ? `<th class="col-right ${currentSort.column === 'price' ? (currentSort.direction === 'asc' ? 'sort-asc' : 'sort-desc') : ''}" onclick="handleSort('price')">${getTranslation('int.price') || 'Price'}</th>` : ''}
                         <th class="col-right ${currentSort.column === 'amount' ? (currentSort.direction === 'asc' ? 'sort-asc' : 'sort-desc') : ''}" onclick="handleSort('amount')">${getTranslation('int.amount') || 'Amount'}</th>
                         <th class="col-right ${currentSort.column === 'balance' ? (currentSort.direction === 'asc' ? 'sort-asc' : 'sort-desc') : ''}" onclick="handleSort('balance')">${getTranslation('int.balance') || 'Balance'}</th>
-                        <th style="text-align: center;">${getTranslation('int.action') || 'Action'}</th>
                     </tr>
                 </thead>
                 <tbody>`;
@@ -823,29 +954,30 @@
                 const price = formatCurrency(transaction.price || '-');
                 const amount = formatCurrency(transaction['amount:net'] || transaction.controvaloresupersecco || '-');
                 const balance = formatCurrency(transaction.valutazioni?.saldo || '-');
-                const id_operation = transaction.id_operation;
+                const id_operation = String(transaction.id_operation);
+                const isSelected = selectedTradeIds.has(id_operation);
 
                 html += `<tr draggable="true" 
+                    class="${isSelected ? 'row-selected' : ''}"
                     ondragstart="handleRowDragStart(event, ${index})"
                     ondragend="handleRowDragEnd(event)"
                     ondragover="handleRowDragOver(event)"
                     ondrop="handleRowDrop(event, ${index})">
+                    <td class="col-checkbox">
+                        <input type="checkbox" class="trade-checkbox row-trade-checkbox" value="${id_operation}" ${isSelected ? 'checked' : ''} onchange="toggleSelectRow(this)">
+                    </td>
                     <td>${date}</td>
                     <td>${event}</td>
                     ${showQuantity ? `<td class="col-right">${quantity}</td>` : ''}
                     ${showPrice ? `<td class="col-right">${price}</td>` : ''}
                     <td class="col-right">${amount}</td>
                     <td class="col-right">${balance}</td>
-                    <td style="text-align: center;">
-                        <button class="btn-delete" onclick="deleteTrade('${id_operation}')">
-                            ${getTranslation('int.delete') || 'Delete'}
-                        </button>
-                    </td>
                 </tr>`;
             });
 
             html += `</tbody></table>`;
             document.getElementById('content').innerHTML = html;
+            updateBulkActionUI();
         }
 
         function openInstrumentDataEntry(instrumentCode) {
@@ -857,50 +989,86 @@
             window.open(`dashboard-detail-instrument.html?${params.toString()}`, '_blank');
         }
 
-        async function deleteTrade(idOperation) {
-            if (!confirm(getTranslation('int.confirm.delete') || 'Are you sure you want to delete this trade?')) {
-                return;
-            }
+        async function executeBulkOperation() {
+            const action = document.getElementById('bulkActionSelect').value;
+            const ids = Array.from(selectedTradeIds);
 
-            const transaction = currentWalletData.find(t => t.id_operation === idOperation);
+            if (!action || ids.length === 0) return;
+
+            if (action === 'delete') {
+                await deleteMultipleTrades(ids);
+            }
+        }
+
+        async function deleteSingleTradeRequest(idOperation) {
+            const transaction = currentWalletData.find(t => String(t.id_operation) === String(idOperation));
             if (!transaction) {
-                alert('Error: Transaction details not found');
+                throw new Error(`Dettagli movimento non trovati (ID: ${idOperation})`);
+            }
+
+            const payload = {
+                username: credentials.username || "",
+                token: credentials.token || "",
+                language: credentials.language || "",
+                trade: transaction
+            };
+
+            const response = await fetch(`${API_URL}/deltrade`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(payload)
+            });
+
+            if (!response.ok) {
+                const errorBody = await response.text();
+                throw new Error('HTTP ' + response.status + ': ' + errorBody);
+            }
+
+            const data = await response.json();
+            if (data.status !== 'ok') {
+                throw new Error(data.msg || 'Errore durante eliminazione');
+            }
+
+            return data.msg;
+        }
+
+        async function deleteMultipleTrades(idOperations) {
+            const baseConfirm = getTranslation('int.confirm.delete') || 'Sei sicuro di voler eliminare i movimenti selezionati?';
+            const confirmMsg = idOperations.length === 1
+                ? baseConfirm
+                : `${baseConfirm}\n\nMovimenti selezionati: ${idOperations.length}`;
+
+            if (!confirm(confirmMsg)) {
                 return;
             }
 
-            try {
-                const payload = {
-                    username: credentials.username || "",
-                    token: credentials.token || "",
-                    language: credentials.language || "",
-                    trade: transaction
-                };
+            const executeBtn = document.getElementById('btnExecuteBulkAction');
+            if (executeBtn) executeBtn.disabled = true;
 
-                console.log('[DEBUG] DelTrade Payload:', payload);
+            let successCount = 0;
+            let errors = [];
 
-                const response = await fetch(`${API_URL}/deltrade`, {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify(payload)
-                });
-
-                if (!response.ok) {
-                    const errorBody = await response.text();
-                    console.error('[DEBUG] DelTrade 422 Details:', errorBody);
-                    throw new Error('HTTP ' + response.status + ': ' + errorBody);
+            // Esegue l'operazione singolarmente per ogni movimento selezionato
+            for (const idOp of idOperations) {
+                try {
+                    await deleteSingleTradeRequest(idOp);
+                    successCount++;
+                } catch (err) {
+                    console.error(`Error deleting trade ${idOp}:`, err);
+                    errors.push(`ID ${idOp}: ${err.message}`);
                 }
-                const data = await response.json();
-
-                if (data.status === 'ok') {
-                    alert(data.msg);
-                    await loadWalletData();
-                } else {
-                    alert('Error: ' + data.msg);
-                }
-            } catch (error) {
-                console.error('Error deleting trade:', error);
-                alert('Error: ' + error.message);
             }
+
+            if (errors.length === 0) {
+                alert(successCount === 1
+                    ? 'Movimento eliminato con successo.'
+                    : `${successCount} movimenti eliminati con successo.`);
+            } else {
+                alert(`Eliminati: ${successCount} su ${idOperations.length}.\nErrori:\n${errors.join('\n')}`);
+            }
+
+            selectedTradeIds.clear();
+            await loadWalletData();
         }
 
         function showError(message) {
