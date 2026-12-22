@@ -4,7 +4,7 @@
 <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Overview</title>
+    <title>Overview 0.1</title>
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
     <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
     <link rel="icon" type="image/png" href="images/icon-finest.png">
@@ -196,8 +196,54 @@
 
         .pie-box {
             position: relative;
-            width: 300px;
-            height: 300px;
+            width: min(440px, 100%);
+        }
+
+        .pie-box svg {
+            display: block;
+            width: 100%;
+            height: auto;
+            overflow: visible;
+        }
+
+        .pie-box path.top {
+            cursor: pointer;
+            transition: filter .15s;
+        }
+
+        .pie-box path.top:hover {
+            filter: brightness(1.12);
+        }
+
+        .tip {
+            position: absolute;
+            pointer-events: none;
+            background: rgba(0, 0, 0, .85);
+            color: #fff;
+            border-radius: 6px;
+            padding: 8px 10px;
+            font-size: 11px;
+            line-height: 1.6;
+            white-space: nowrap;
+            transform: translate(-50%, calc(-100% - 12px));
+            z-index: 2;
+        }
+
+        .legend li.head {
+            font-weight: 700;
+            border-bottom: 2px solid #000;
+            padding-top: 10px;
+        }
+
+        .legend em {
+            font-style: normal;
+            min-width: 130px;
+            text-align: right;
+        }
+
+        .legend li>b {
+            min-width: 68px;
+            text-align: right;
         }
 
         .legend {
@@ -390,7 +436,7 @@
                 <label><input type="checkbox" id="pfClosed"> Mostra posizioni chiuse (storico)</label>
             </div>
             <div class="pie-layout">
-                <div class="pie-box"><canvas id="pieChart" aria-label="Composizione a controvalore"></canvas></div>
+                <div class="pie-box" id="pieBox"></div>
                 <ul class="legend" id="pieLegend"></ul>
             </div>
             <div class="table-wrap">
@@ -730,16 +776,52 @@
             state.charts[id] = new Chart($(id), config);
         }
 
+        // Volume delle barre orizzontali: faccia superiore e testata destra
+        const DEPTH_X = 11, DEPTH_Y = 8;
+        const bar3D = {
+            id: 'bar3D',
+            afterDatasetsDraw(chart) {
+                const ctx = chart.ctx;
+                const values = chart.data.datasets[0].data;
+                const face = (points, color) => {
+                    ctx.beginPath();
+                    points.forEach(([x, y], i) => i ? ctx.lineTo(x, y) : ctx.moveTo(x, y));
+                    ctx.closePath();
+                    ctx.fillStyle = color;
+                    ctx.fill();
+                };
+                chart.getDatasetMeta(0).data.forEach((bar, i) => {
+                    const { x, y, base, height } = bar.getProps(['x', 'y', 'base', 'height'], true);
+                    const left = Math.min(x, base), right = Math.max(x, base);
+                    if (right - left < 0.5) return;
+                    const color = values[i] < 0 ? NEG_COLOR : POS_COLOR;
+                    const top = y - height / 2, bottom = y + height / 2;
+                    ctx.save();
+                    // Faccia frontale con sfumatura verticale
+                    const gradient = ctx.createLinearGradient(0, top, 0, bottom);
+                    gradient.addColorStop(0, shade(color, 0.22));
+                    gradient.addColorStop(0.45, color);
+                    gradient.addColorStop(1, shade(color, -0.2));
+                    face([[left, top], [right, top], [right, bottom], [left, bottom]], gradient);
+                    face([[left, top], [left + DEPTH_X, top - DEPTH_Y], [right + DEPTH_X, top - DEPTH_Y], [right, top]], shade(color, 0.35));
+                    face([[right, top], [right + DEPTH_X, top - DEPTH_Y], [right + DEPTH_X, bottom - DEPTH_Y], [right, bottom]], shade(color, -0.3));
+                    ctx.restore();
+                });
+            }
+        };
+
         function drawBars(canvasId, boxId, labels, values, onClick) {
-            $(boxId).style.height = Math.max(160, labels.length * 32 + 60) + 'px';
+            $(boxId).style.height = Math.max(180, labels.length * 40 + 70) + 'px';
             drawChart(canvasId, {
                 type: 'bar',
+                plugins: [bar3D],
                 data: {
                     labels: labels.map(l => l.length > 34 ? l.slice(0, 33) + '…' : l),
-                    datasets: [{ data: values, backgroundColor: values.map(v => v < 0 ? NEG_COLOR : POS_COLOR), borderRadius: 4, maxBarThickness: 22 }]
+                    datasets: [{ data: values, backgroundColor: values.map(v => v < 0 ? NEG_COLOR : POS_COLOR), borderSkipped: false, maxBarThickness: 22 }]
                 },
                 options: {
                     indexAxis: 'y',
+                    layout: { padding: { top: DEPTH_Y, right: DEPTH_X + 4 } },
                     maintainAspectRatio: false,
                     animation: false,
                     onClick: (e, hits) => { if (hits.length && onClick) onClick(hits[0].index); },
@@ -869,6 +951,132 @@
             };
         }
 
+        // ========== TORTA 3D ==========
+        function buildRings(items, group) {
+            const collect = direction => {
+                const sums = new Map();
+                items.filter(i => i.market * direction > 0).forEach(i => {
+                    const label = groupLabel(i, group);
+                    sums.set(label, (sums.get(label) || 0) + Math.abs(i.market));
+                });
+                return sums;
+            };
+            const sides = [collect(1), collect(-1)];
+            const desc = map => [...map].sort((a, b) => b[1] - a[1]);
+
+            // Stesso colore per la stessa voce nei due anelli; oltre le 8 voci si usa "Altri"
+            const labels = [...new Set(sides.flatMap(side => desc(side).map(e => e[0])))];
+            const kept = labels.length > PALETTE.length ? labels.slice(0, PALETTE.length - 1) : labels;
+
+            return sides.map((side, index) => {
+                const slices = desc(side).filter(e => kept.includes(e[0]))
+                    .map(([label, value]) => ({ label, value, color: PALETTE[kept.indexOf(label)] }));
+                const rest = desc(side).filter(e => !kept.includes(e[0]));
+                if (rest.length) slices.push({ label: `Altri (${rest.length})`, value: sum(rest.map(e => e[1])), color: OTHER_COLOR, other: true });
+                const base = sum(slices.map(x => x.value));
+                slices.forEach(x => { x.share = x.value / base * 100; x.signed = index ? -x.value : x.value; });
+                return { negative: index === 1, slices, total: index ? -base : base };
+            });
+        }
+
+        // Scurisce (amount < 0) o schiarisce (amount > 0) un colore esadecimale
+        function shade(hex, amount) {
+            const target = amount < 0 ? 0 : 255;
+            const k = Math.abs(amount);
+            return '#' + [1, 3, 5].map(i => Math.round(parseInt(hex.slice(i, i + 2), 16) * (1 - k) + target * k)
+                .toString(16).padStart(2, '0')).join('');
+        }
+
+        function svg(tag, attributes) {
+            const node = document.createElementNS('http://www.w3.org/2000/svg', tag);
+            Object.entries(attributes).forEach(([k, v]) => node.setAttribute(k, v));
+            return node;
+        }
+
+        function drawPie3D(boxId, rings, onSlice) {
+            const R = 180, TILT = 0.6, DEPTH = 30, CX = 200, CY = R * TILT + 10;
+            const height = CY + R * TILT + DEPTH + 24;
+            const [positive, negative] = rings;
+            const hasNegative = negative.slices.length > 0;
+            const radii = hasNegative ? [[1, 0.67], [0.57, 0.27]] : [[1, 0.46]];
+
+            const root = svg('svg', { viewBox: `0 0 400 ${height}`, role: 'img', 'aria-label': 'Composizione a controvalore' });
+            const defs = svg('defs', {});
+            const light = svg('linearGradient', { id: 'pieLight', x1: 0, y1: 0, x2: 1, y2: 1 });
+            [[0, '#fff', .35], [.5, '#fff', 0], [1, '#000', .14]].forEach(([offset, color, opacity]) =>
+                light.append(svg('stop', { offset, 'stop-color': color, 'stop-opacity': opacity })));
+            const blur = svg('filter', { id: 'pieBlur', x: '-30%', y: '-60%', width: '160%', height: '220%' });
+            blur.append(svg('feGaussianBlur', { stdDeviation: 9 }));
+            defs.append(light, blur);
+            root.append(defs, svg('ellipse', { cx: CX, cy: CY + DEPTH + 8, rx: R * .97, ry: R * TILT * .95, fill: '#000', opacity: .12, filter: 'url(#pieBlur)' }));
+
+            // Contorno di uno spicchio d'anello, approssimato a segmenti (vale anche per 360 gradi)
+            const sector = (from, to, outer, inner, dy) => {
+                const steps = Math.max(2, Math.ceil((to - from) / 0.035));
+                const arc = r => Array.from({ length: steps + 1 }, (_, i) => {
+                    const a = from + (to - from) * i / steps;
+                    return `${(CX + Math.cos(a) * R * r).toFixed(2)},${(CY + dy + Math.sin(a) * R * r * TILT).toFixed(2)}`;
+                });
+                return `M${arc(outer).join('L')}L${arc(inner).reverse().join('L')}Z`;
+            };
+
+            const shapes = [];
+            radii.forEach(([outer, inner], ringIndex) => {
+                let angle = -Math.PI / 2;
+                rings[ringIndex].slices.forEach(slice => {
+                    const to = angle + slice.share / 100 * Math.PI * 2;
+                    shapes.push({ slice, ring: rings[ringIndex], from: angle, to, outer, inner });
+                    angle = to;
+                });
+            });
+
+            // Spessore: la stessa faccia ripetuta dal basso verso l'alto, in tinta più scura
+            for (let dy = DEPTH; dy > 0; dy -= 1.5) {
+                shapes.forEach(x => root.append(svg('path', {
+                    d: sector(x.from, x.to, x.outer, x.inner, dy),
+                    fill: shade(x.slice.color, -0.22 - 0.2 * dy / DEPTH)
+                })));
+            }
+
+            const tip = el('div', null, 'tip');
+            tip.hidden = true;
+            shapes.forEach(x => {
+                const d = sector(x.from, x.to, x.outer, x.inner, 0);
+                const face = svg('path', { class: 'top', d, fill: x.slice.color, stroke: '#fff', 'stroke-width': 1.5, 'stroke-linejoin': 'round' });
+                face.addEventListener('mousemove', e => {
+                    const box = $(boxId).getBoundingClientRect();
+                    tip.replaceChildren(el('div', x.slice.label), el('div', `${money(x.slice.signed)} · ${pct(x.slice.share)}`));
+                    tip.style.left = e.clientX - box.left + 'px';
+                    tip.style.top = e.clientY - box.top + 'px';
+                    tip.hidden = false;
+                });
+                face.addEventListener('mouseleave', () => tip.hidden = true);
+                if (!x.slice.other) face.addEventListener('click', () => onSlice(x.slice.label));
+                root.append(face, svg('path', { d, fill: 'url(#pieLight)', 'pointer-events': 'none' }));
+            });
+
+            $(boxId).replaceChildren(root, tip);
+        }
+
+        function renderPieLegend(rings) {
+            const hasNegative = rings[1].slices.length > 0;
+            const line = (className, swatchColor, label, value, share) => {
+                const li = el('li', null, className);
+                if (swatchColor) {
+                    const swatch = el('i');
+                    swatch.style.background = swatchColor;
+                    li.append(swatch);
+                }
+                li.append(el('span', label), el('em', money(value), value < 0 ? 'neg' : ''), el('b', share));
+                return li;
+            };
+
+            $('pieLegend').replaceChildren(...rings.filter(r => r.slices.length).flatMap(ring => [
+                line('head', null, !hasNegative ? 'Controvalore' : (ring.negative ? 'Negativi (anello interno)' : 'Positivi (anello esterno)'), ring.total, pct(100)),
+                ...ring.slices.map(x => line('', x.color, x.label, x.signed, pct(x.share)))
+            ]));
+        }
+
         // ========== 1. PATRIMONIO ==========
         function renderPortfolio() {
             const list = pfInstruments();
@@ -881,45 +1089,17 @@
             kpi('pfKpis', `Minus / Plus (${state.currency})`, fmt(totals.gain), pct(totals.perc), sign(totals.gain));
             kpi('pfKpis', 'Strumenti inclusi', `${inc.length} / ${list.length}`);
 
-            // Torta: solo controvalori positivi, oltre la settima fetta confluisce in "Altri"
+            // Torta: anello esterno = controvalori positivi, anello interno = negativi (se presenti).
+            // Positivi e negativi di uno stesso gruppo sono sommati separatamente, senza compensazione.
             const group = state.group.pf;
-            const sums = new Map();
-            inc.filter(i => i.market > 0).forEach(i => {
-                const label = groupLabel(i, group);
-                sums.set(label, (sums.get(label) || 0) + i.market);
-            });
-            let slices = [...sums].sort((a, b) => b[1] - a[1]).map((s, i) => ({ label: s[0], value: s[1], color: PALETTE[i], key: null }));
-            if (slices.length > PALETTE.length) {
-                const rest = slices.slice(PALETTE.length - 1);
-                slices = slices.slice(0, PALETTE.length - 1);
-                slices.push({ label: `Altri (${rest.length})`, value: sum(rest.map(s => s.value)), color: OTHER_COLOR });
-            }
-            const base = sum(slices.map(s => s.value));
-
-            drawChart('pieChart', {
-                type: 'pie',
-                data: { labels: slices.map(s => s.label), datasets: [{ data: slices.map(s => s.value), backgroundColor: slices.map(s => s.color), borderColor: '#fff', borderWidth: 2 }] },
-                options: {
-                    maintainAspectRatio: false,
-                    animation: false,
-                    onClick: (e, hits) => {
-                        if (!hits.length) return;
-                        const label = slices[hits[0].index].label;
-                        if (group !== 'none') return toggleGroup('pf', label);
-                        const item = inc.find(i => i.name === label);
-                        if (item) openDetail('pf', item.key);
-                    },
-                    plugins: { legend: { display: false }, tooltip: { callbacks: { label: c => `${money(c.raw)} (${pct(c.raw / base * 100)})` } } }
-                }
-            });
-
-            $('pieLegend').replaceChildren(...slices.map(s => {
-                const li = el('li');
-                const swatch = el('i');
-                swatch.style.background = s.color;
-                li.append(swatch, el('span', s.label), el('b', pct(s.value / base * 100)));
-                return li;
-            }));
+            const rings = buildRings(inc, group);
+            const onSlice = label => {
+                if (group !== 'none') return toggleGroup('pf', label);
+                const item = inc.find(i => i.name === label);
+                if (item) openDetail('pf', item.key);
+            };
+            drawPie3D('pieBox', rings, onSlice);
+            renderPieLegend(rings);
 
             const rows = list.map(i => ({ ...i, weight: state.excluded.pf.has(i.key) ? NaN : ratio(i.market, totals.market) }));
             instrumentTable('pfTable', 'pf', rows, [
@@ -936,8 +1116,6 @@
             if (missing.length) notes.push(`ATTENZIONE: campo non trovato per ${missing.join(' e ')}. Adeguare FIELDS nel sorgente.`);
             const incomplete = inc.filter(i => i.rows.some(r => !Number.isFinite(num(r[state.pfKeys.cost])) || !Number.isFinite(num(r[state.pfKeys.market])))).length;
             if (incomplete) notes.push(`${incomplete} strumenti hanno costo o controvalore mancante in almeno una riga: i totali possono essere parziali.`);
-            const negatives = inc.filter(i => i.market < 0).length;
-            if (negatives) notes.push(`${negatives} strumenti con controvalore negativo sono nei totali ma non nella torta.`);
             notes.push(`Campi letti: costo = ${state.pfKeys.cost || '—'}, mercato = ${state.pfKeys.market || '—'}, minus/plus = ${state.pfKeys.gain || 'mercato − costo'}.`);
             $('pfNote').textContent = notes.join(' ');
         }
