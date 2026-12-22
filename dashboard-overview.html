@@ -4,7 +4,7 @@
 <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Overview 0.3</title>
+    <title>Overview 0.5</title>
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
     <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
     <link rel="icon" type="image/png" href="images/icon-finest.png">
@@ -227,19 +227,8 @@
 
         .ov-head {
             display: flex;
-            justify-content: space-between;
+            justify-content: flex-end;
             align-items: center;
-            gap: 8px;
-        }
-
-        .ov-badge {
-            font-size: 11px;
-            font-weight: 900;
-            letter-spacing: 1px;
-            padding: 3px 8px;
-            border-radius: 5px;
-            background: #f2f2ee;
-            color: #000;
         }
 
         .ov-icon {
@@ -248,7 +237,8 @@
         }
 
         .ov-label {
-            font-size: 11px;
+            font-size: 12px;
+            font-weight: 700;
             color: var(--muted);
             line-height: 1.4;
         }
@@ -626,7 +616,7 @@
             <div class="overview-hero-left">
                 <div class="overview-kicker">Risultato Complessivo</div>
                 <div class="overview-formula">
-                    <span>MP</span> + <span>UP</span> + <span>RE</span>
+                    <span>Minus / Plus</span> + <span>Utile / Perdita di negoziazione</span> + <span>Rendite</span>
                 </div>
             </div>
             <div class="overview-result-val" id="ovRisultato">—</div>
@@ -634,7 +624,6 @@
         <div class="overview-grid">
             <div class="ov-card ov-vp">
                 <div class="ov-head">
-                    <span class="ov-badge">VP</span>
                     <i class="fa fa-wallet ov-icon"></i>
                 </div>
                 <div class="ov-label">Controvalore</div>
@@ -642,7 +631,6 @@
             </div>
             <div class="ov-card ov-cp">
                 <div class="ov-head">
-                    <span class="ov-badge">CP</span>
                     <i class="fa fa-coins ov-icon"></i>
                 </div>
                 <div class="ov-label">Costo</div>
@@ -650,7 +638,6 @@
             </div>
             <div class="ov-card ov-mp">
                 <div class="ov-head">
-                    <span class="ov-badge">MP</span>
                     <i class="fa fa-chart-line ov-icon"></i>
                 </div>
                 <div class="ov-label">Minus / Plus</div>
@@ -658,7 +645,6 @@
             </div>
             <div class="ov-card ov-up">
                 <div class="ov-head">
-                    <span class="ov-badge">UP</span>
                     <i class="fa fa-right-left ov-icon"></i>
                 </div>
                 <div class="ov-label">Utile / Perdita di negoziazione</div>
@@ -666,7 +652,6 @@
             </div>
             <div class="ov-card ov-re">
                 <div class="ov-head">
-                    <span class="ov-badge">RE</span>
                     <i class="fa fa-piggy-bank ov-icon"></i>
                 </div>
                 <div class="ov-label">Rendite</div>
@@ -760,7 +745,7 @@
             result: ['RISTOT'],
             average: ['GIACMED'],
             // Campi opzionali per l'Overview (se assenti, vengono individuati tra le componenti di getportfolioyield)
-            trading: ['UP', 'UTIPER', 'UTILE_PERDITA', 'negoziazione'],
+            trading: ['UP', 'UPNEG', 'UTIPER', 'UTILE_PERDITA', 'negoziazione'],
             income: ['RE', 'RENDITE', 'CEDOLE', 'DIVIDENDI']
         };
         // null = componenti riconosciute in automatico; oppure elenco esplicito, es. ['CAMPO1', 'CAMPO2']
@@ -1017,7 +1002,7 @@
             section === 'pf' ? renderPortfolio() : renderEconomic();
         }
 
-        // ========== SEZIONE OVERVIEW (VP, CP, MP, UP, RE, RISULTATO) ==========
+        // ========== SEZIONE OVERVIEW ==========
         function updateOverview() {
             const pfInc = included('pf', pfInstruments());
             const pfTotals = pfValues(pfInc.flatMap(i => i.rows));
@@ -1029,8 +1014,13 @@
             const cp = pfTotals.cost;
             const mp = pfTotals.gain;
 
-            const upKey = state.ecKeys.trading || state.components.find(c => /negoz|trading|realizz|utile|minus|plus/i.test(c + ' ' + tr(c, '')));
-            const up = upKey ? total(ecRows, upKey) : NaN;
+            const upKey = state.ecKeys.trading || state.components.find(c => /^up$|negoz|trading|realizz|utile|minus|plus/i.test(c + ' ' + tr(c, '')));
+            const upNegKey = state.components.find(c => /^upneg$/i.test(c));
+
+            const upBase = upKey ? total(ecRows, upKey) : NaN;
+            const upNeg = upNegKey ? total(ecRows, upNegKey) : NaN;
+            const hasUp = Number.isFinite(upBase) || Number.isFinite(upNeg);
+            const up = hasUp ? sum([upBase, upNeg]) : NaN;
 
             const reKey = state.ecKeys.income || state.components.find(c => /rendit|cedol|dividend|interess|coupon|income/i.test(c + ' ' + tr(c, '')));
             const re = reKey ? total(ecRows, reKey) : NaN;
