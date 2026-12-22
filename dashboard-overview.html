@@ -1,0 +1,1073 @@
+<!DOCTYPE html>
+<html lang="it">
+
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Overview</title>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+    <link rel="icon" type="image/png" href="images/icon-finest.png">
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Orbitron:wght@400;500;700;900&display=swap');
+
+        :root {
+            --bg: #f5f5f0;
+            --ink: #333;
+            --muted: #666;
+            --pos: #1e7d46;
+            --neg: #c0392b;
+        }
+
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        [hidden] {
+            display: none !important;
+        }
+
+        body {
+            font-family: 'Orbitron', sans-serif;
+            background: var(--bg);
+            color: var(--ink);
+            padding: 20px;
+        }
+
+        .panel,
+        .header-bar {
+            background: #fff;
+            border: 1px solid #ddd;
+            border-radius: 8px;
+            padding: 20px;
+            margin-bottom: 20px;
+            box-shadow: 0 2px 5px rgba(0, 0, 0, .05);
+        }
+
+        .header-bar {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 15px;
+            flex-wrap: wrap;
+            border-color: #000;
+            font-size: 13px;
+        }
+
+        h1 {
+            font-size: 1.8em;
+            text-transform: uppercase;
+            letter-spacing: 2px;
+            color: #000;
+            text-align: center;
+        }
+
+        .sub {
+            font-size: 12px;
+            color: var(--muted);
+            text-align: center;
+            margin-top: 5px;
+        }
+
+        button,
+        select {
+            font-family: inherit;
+            border-radius: 4px;
+            font-size: 13px;
+        }
+
+        button {
+            padding: 8px 14px;
+            background: #000;
+            border: 1px solid #000;
+            color: #fff;
+            font-weight: 700;
+            cursor: pointer;
+        }
+
+        button:hover {
+            background: #333;
+        }
+
+        button.danger {
+            background: #ffd6d6;
+            border-color: #f33;
+            color: #c00;
+        }
+
+        select {
+            padding: 6px 8px;
+            border: 1px solid #ccc;
+            background: #fff;
+            color: var(--ink);
+        }
+
+        input[type=checkbox] {
+            cursor: pointer;
+        }
+
+        .panel>summary {
+            cursor: pointer;
+            font-size: 18px;
+            font-weight: 700;
+            color: #000;
+        }
+
+        .panel[open]>summary {
+            border-bottom: 1px solid #eee;
+            padding-bottom: 12px;
+            margin-bottom: 15px;
+        }
+
+        .kpis {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+            gap: 12px;
+            margin-bottom: 18px;
+        }
+
+        .kpi {
+            border: 1px solid #ddd;
+            border-left: 3px solid #000;
+            background: #fafafa;
+            border-radius: 4px;
+            padding: 12px;
+        }
+
+        .kpi span {
+            display: block;
+            font-size: 11px;
+            color: var(--muted);
+            margin-bottom: 6px;
+        }
+
+        .kpi b {
+            font-size: 19px;
+            color: #000;
+        }
+
+        .kpi small {
+            font-size: 12px;
+            margin-left: 6px;
+        }
+
+        .pos,
+        .kpi b.pos {
+            color: var(--pos);
+        }
+
+        .neg,
+        .kpi b.neg {
+            color: var(--neg);
+        }
+
+        .controls {
+            display: flex;
+            gap: 14px;
+            align-items: center;
+            flex-wrap: wrap;
+            font-size: 12px;
+            margin-bottom: 12px;
+        }
+
+        .controls label {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+
+        .chips label {
+            border: 1px solid #ccc;
+            border-radius: 14px;
+            padding: 3px 10px;
+            background: #fafafa;
+        }
+
+        .pie-layout {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 30px;
+            align-items: center;
+            justify-content: center;
+            margin-bottom: 18px;
+        }
+
+        .pie-box {
+            position: relative;
+            width: 300px;
+            height: 300px;
+        }
+
+        .legend {
+            list-style: none;
+            font-size: 12px;
+            min-width: 260px;
+            max-width: 520px;
+            flex: 1;
+        }
+
+        .legend li {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            padding: 4px 0;
+            border-bottom: 1px solid #f0f0f0;
+        }
+
+        .legend i {
+            width: 12px;
+            height: 12px;
+            border-radius: 3px;
+            flex-shrink: 0;
+        }
+
+        .legend span {
+            flex: 1;
+        }
+
+        .bar-box {
+            position: relative;
+            width: 100%;
+            margin-bottom: 18px;
+        }
+
+        .table-wrap {
+            overflow-x: auto;
+        }
+
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            font-size: 12px;
+        }
+
+        th,
+        td {
+            padding: 7px 10px;
+            text-align: right;
+            border-bottom: 1px solid #eee;
+            white-space: nowrap;
+        }
+
+        th {
+            background: #f0f0f0;
+            color: #000;
+            cursor: pointer;
+            user-select: none;
+        }
+
+        th.left,
+        td.left {
+            text-align: left;
+            white-space: normal;
+        }
+
+        tbody tr:nth-child(even) {
+            background: #f9f9f9;
+        }
+
+        tbody tr.row {
+            cursor: pointer;
+        }
+
+        tbody tr.row:hover {
+            background: #eee;
+        }
+
+        tbody tr.off td:not(:first-child) {
+            opacity: .4;
+            text-decoration: line-through;
+        }
+
+        tr.total td {
+            font-weight: 700;
+            border-top: 2px solid #000;
+            background: #f5f5f5;
+        }
+
+        .note {
+            font-size: 11px;
+            color: var(--muted);
+            margin-top: 10px;
+            line-height: 1.6;
+        }
+
+        .error {
+            background: #fff0f0;
+            border: 1px solid #d32f2f;
+            color: #d32f2f;
+            border-radius: 4px;
+            padding: 12px;
+            margin-bottom: 15px;
+            font-size: 13px;
+        }
+
+        .placeholder {
+            border: 2px dashed #ccc;
+            border-radius: 8px;
+            padding: 40px;
+            text-align: center;
+            color: var(--muted);
+            font-size: 13px;
+        }
+
+        dialog {
+            width: min(1000px, 95vw);
+            max-height: 90vh;
+            margin: auto;
+            border: 2px solid #000;
+            border-radius: 8px;
+            padding: 24px;
+            font-family: inherit;
+            color: var(--ink);
+        }
+
+        dialog::backdrop {
+            background: rgba(0, 0, 0, .7);
+        }
+
+        .dialog-head {
+            display: flex;
+            justify-content: space-between;
+            align-items: start;
+            gap: 12px;
+            margin-bottom: 15px;
+        }
+
+        .dialog-head h2 {
+            font-size: 17px;
+            color: #000;
+        }
+    </style>
+</head>
+
+<body>
+    <div class="header-bar">
+        <div>
+            <div><strong id="userLabel">Utente:</strong> <span id="username">-</span></div>
+            <div>Divisa: <span id="currency">-</span></div>
+        </div>
+        <div>
+            <h1>Overview</h1>
+            <div class="sub" id="period"></div>
+        </div>
+        <div>
+            <button id="reloadBtn"><i class="fa fa-refresh"></i> Aggiorna</button>
+            <button id="backBtn"><i class="fa fa-th-large"></i> Dashboard</button>
+            <button id="logoutBtn" class="danger"><i class="fa fa-sign-out"></i> Logout</button>
+        </div>
+    </div>
+
+    <div id="globalMessage"></div>
+
+    <details class="panel" id="patrimonio" open>
+        <summary>1. Patrimonio</summary>
+        <div id="pfMessage">Caricamento in corso...</div>
+        <div id="pfBody" hidden>
+            <div class="kpis" id="pfKpis"></div>
+            <div class="controls">
+                <label>Composizione per <select id="pfGroup"></select></label>
+                <label><input type="checkbox" id="pfClosed"> Mostra posizioni chiuse (storico)</label>
+            </div>
+            <div class="pie-layout">
+                <div class="pie-box"><canvas id="pieChart" aria-label="Composizione a controvalore"></canvas></div>
+                <ul class="legend" id="pieLegend"></ul>
+            </div>
+            <div class="table-wrap">
+                <table id="pfTable"></table>
+            </div>
+            <div class="note" id="pfNote"></div>
+        </div>
+    </details>
+
+    <details class="panel" id="economico" open>
+        <summary>2. Economico</summary>
+        <div id="ecMessage">Caricamento in corso...</div>
+        <div id="ecBody" hidden>
+            <div class="kpis" id="ecKpis"></div>
+            <div class="controls">
+                <label>Vista
+                    <select id="ecView">
+                        <option value="components">Per componente</option>
+                        <option value="instrument">Per strumento</option>
+                    </select>
+                </label>
+                <label id="ecMeasureLabel">Valore <select id="ecMeasure"></select></label>
+            </div>
+            <div class="controls chips" id="ecChips"></div>
+            <div class="bar-box" id="barBox"><canvas id="barChart" aria-label="Componenti economiche"></canvas></div>
+            <div class="table-wrap">
+                <table id="ecTable"></table>
+            </div>
+            <div class="note" id="ecNote"></div>
+        </div>
+    </details>
+
+    <details class="panel" id="andamentale">
+        <summary>3. Andamentale</summary>
+        <div class="placeholder" id="trendContainer">
+            <i class="fa fa-line-chart"></i> Sezione predisposta: il contenuto verrà definito in seguito.
+        </div>
+    </details>
+
+    <dialog id="detail">
+        <div class="dialog-head">
+            <div>
+                <h2 id="detailTitle"></h2>
+                <div class="note" id="detailSubtitle"></div>
+            </div>
+            <button id="detailClose"><i class="fa fa-times"></i> Chiudi</button>
+        </div>
+        <div class="controls">
+            <label><input type="checkbox" id="detailInclude"> Includi nel totale</label>
+            <button id="detailCard">Scheda strumento</button>
+            <button id="detailPrices">Grafico prezzi</button>
+        </div>
+        <div class="kpis" id="detailKpis"></div>
+        <div class="bar-box" id="detailBarBox"><canvas id="detailChart"></canvas></div>
+        <div class="table-wrap">
+            <table id="detailTable"></table>
+        </div>
+    </dialog>
+
+    <script>
+        const API_URL = 'https://feweb-tunnel.fe-web.eu';
+
+        // Nomi dei campi: vince il primo presente nei dati. Adeguare qui se il server usa altri nomi.
+        const FIELDS = {
+            cost: ['$cost_amount_curr', '$amount_cost', 'cost_amount', 'costo'],
+            market: ['CTVMKTTQ', 'mp', 'controvalore', 'market_value', 'marketvalue'],
+            gain: ['M/P', 'Minus/Plus', 'valutazioni_ctv_minusplus'],
+            quantity: ['quantity', 'quantità', 'qta'],
+            result: ['RISTOT'],
+            average: ['GIACMED']
+        };
+        // null = componenti riconosciute in automatico; oppure elenco esplicito, es. ['CAMPO1', 'CAMPO2']
+        const YIELD_COMPONENTS = null;
+        // Colonne numeriche che non sono importi da sommare
+        const NOT_AMOUNT = /^id_|ticker|quantit|qta|%|per@|price|prezzo|cambio|rate|currency|divisa|date|data|^anno$|year/i;
+
+        // Palette categorica in ordine fisso; "Altri" in grigio
+        const PALETTE = ['#2a78d6', '#1baf7a', '#eda100', '#008300', '#4a3aa7', '#e34948', '#e87ba4', '#eb6834'];
+        const OTHER_COLOR = '#a5a5a0';
+        const POS_COLOR = '#2a78d6', NEG_COLOR = '#e34948';
+
+        const cred = {
+            username: localStorage.getItem('username') || '',
+            token: localStorage.getItem('token') || '',
+            language: localStorage.getItem('language') || 'it_IT',
+            filter: localStorage.getItem('filter') || ''
+        };
+
+        const state = {
+            currency: localStorage.getItem('currency') || 'EUR',
+            accounts: [],
+            translations: {},
+            manifest: {},
+            classification: {},
+            portfolio: [],
+            yields: [],
+            pfKeys: {},
+            ecKeys: {},
+            components: [],
+            hiddenComponents: new Set(),
+            excluded: { pf: new Set(), ec: new Set() },
+            sort: { pf: { col: 'market', dir: -1 }, ec: { col: 'result', dir: -1 } },
+            charts: {}
+        };
+
+        // ========== UTILITY ==========
+        const $ = id => document.getElementById(id);
+        const tr = (key, fallback) => state.translations[key] || fallback || key;
+        const storageKey = () => 'overviewExcluded:' + cred.username;
+
+        function el(tag, text, className) {
+            const node = document.createElement(tag);
+            if (text !== undefined && text !== null) node.textContent = text;
+            if (className) node.className = className;
+            return node;
+        }
+
+        function num(value) {
+            if (typeof value === 'number') return Number.isFinite(value) ? value : NaN;
+            if (typeof value !== 'string') return NaN;
+            let s = value.trim();
+            if (s.includes(',') && s.includes('.')) {
+                s = s.lastIndexOf(',') > s.lastIndexOf('.') ? s.replace(/\./g, '').replace(',', '.') : s.replace(/,/g, '');
+            } else {
+                s = s.replace(',', '.');
+            }
+            return /^-?\d+(\.\d+)?(e-?\d+)?$/i.test(s) ? Number(s) : NaN;
+        }
+
+        const sum = values => values.reduce((a, v) => a + (Number.isFinite(v) ? v : 0), 0);
+        const locale = () => cred.language.replace('_', '-');
+        const fmt = v => Number.isFinite(v)
+            ? v.toLocaleString(locale(), { minimumFractionDigits: 2, maximumFractionDigits: 2, useGrouping: 'always' })
+            : '—';
+        const money = v => Number.isFinite(v) ? `${fmt(v)} ${state.currency}` : '—';
+        const pct = v => Number.isFinite(v) ? fmt(v) + ' %' : '—';
+        const sign = v => !Number.isFinite(v) || v === 0 ? '' : (v > 0 ? 'pos' : 'neg');
+        const ratio = (a, b) => Number.isFinite(a) && Number.isFinite(b) && b !== 0 ? a / Math.abs(b) * 100 : NaN;
+
+        function findKey(rows, candidates) {
+            const keys = new Set(rows.flatMap(r => Object.keys(r)));
+            for (const candidate of candidates) {
+                const found = [...keys].find(k => k.toLowerCase() === candidate.toLowerCase());
+                if (found) return found;
+            }
+            return null;
+        }
+
+        const instrumentKey = row => String(row.id_instrument || row.Ticker || row.instrument_description || '?');
+
+        function instrumentName(row) {
+            const c = state.classification[instrumentKey(row)] || {};
+            return row.instrument_description || row.description || c.instrument_description || c.description || instrumentKey(row);
+        }
+
+        function normalizeAccount(id) {
+            return String(id).trim().replace(/^0+(?=\d)/, '');
+        }
+
+        function visibleAccounts(rows) {
+            if (!state.accounts.length) return rows;
+            const selected = new Set(state.accounts.map(normalizeAccount));
+            return rows.filter(r => r.id_account === undefined || selected.has(normalizeAccount(r.id_account)));
+        }
+
+        // ========== API ==========
+        function redirectToLogin() {
+            localStorage.clear();
+            window.location.href = 'login.html';
+        }
+
+        async function post(endpoint, extra = {}) {
+            const response = await fetch(`${API_URL}/${endpoint}`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ username: cred.username, token: cred.token, language: cred.language, filter: '', code: '', ...extra })
+            });
+            if (response.status === 401 || response.status === 403) {
+                redirectToLogin();
+                throw new Error('Sessione scaduta');
+            }
+            if (!response.ok) throw new Error(`/${endpoint}: HTTP ${response.status}`);
+            const data = await response.json();
+            if (data && data.status && data.status !== 'ok') throw new Error(`/${endpoint}: ${data.message || data.status}`);
+            return data;
+        }
+
+        // Accetta array, stringa JSON o stringa con apici singoli
+        function asList(value) {
+            if (Array.isArray(value)) return value;
+            if (typeof value !== 'string') return [];
+            for (const text of [value, value.replace(/'/g, '"')]) {
+                try {
+                    const parsed = JSON.parse(text);
+                    if (Array.isArray(parsed)) return parsed;
+                } catch (e) { /* formato successivo */ }
+            }
+            return [];
+        }
+
+        function addClassification(list) {
+            asList(list).forEach(item => {
+                if (item && item.id_instrument) {
+                    const key = String(item.id_instrument);
+                    state.classification[key] = { ...state.classification[key], ...item };
+                }
+            });
+        }
+
+        async function fetchJson(path) {
+            try {
+                const response = await fetch(path);
+                return response.ok ? await response.json() : {};
+            } catch (e) {
+                return {};
+            }
+        }
+
+        async function loadFilter() {
+            const data = await post('getfilter', { filter: cred.filter });
+            let loaded = data.filter || data.data || data;
+            if (data.Filter) loaded = data;
+            if (typeof loaded === 'string') {
+                try { loaded = JSON.parse(loaded); } catch (e) { loaded = {}; }
+            }
+            const f = loaded.Filter || loaded;
+            state.currency = f.currency || state.currency;
+            const list = (loaded.Account && loaded.Account.list) || f.accounts || [];
+            state.accounts = list.filter(a => String(a.selected).toLowerCase() === 'true').map(a => String(a.id_account));
+            $('currency').textContent = state.currency;
+            $('period').textContent = [f.date_start, f.date_end].filter(Boolean).join(' → ');
+        }
+
+        // ========== PREPARAZIONE DATI ==========
+        function prepareKeys() {
+            state.pfKeys = {
+                cost: findKey(state.portfolio, FIELDS.cost),
+                market: findKey(state.portfolio, FIELDS.market),
+                gain: findKey(state.portfolio, FIELDS.gain),
+                quantity: findKey(state.portfolio, FIELDS.quantity)
+            };
+            state.ecKeys = {
+                result: findKey(state.yields, FIELDS.result),
+                average: findKey(state.yields, FIELDS.average)
+            };
+
+            const allKeys = new Set(state.yields.flatMap(r => Object.keys(r)));
+            const ordered = [...new Set([...(state.manifest.portfolio_yield || []), ...allKeys])].filter(k => allKeys.has(k));
+            state.components = YIELD_COMPONENTS ? YIELD_COMPONENTS.filter(k => allKeys.has(k)) : ordered.filter(key => {
+                if (key === state.ecKeys.result || key === state.ecKeys.average) return false;
+                if (NOT_AMOUNT.test(key) || tr(key, key).includes('%')) return false;
+                const values = state.yields.map(r => r[key]).filter(v => v !== null && v !== undefined && v !== '');
+                return values.length > 0 && values.every(v => Number.isFinite(num(v)));
+            });
+        }
+
+        function groupByInstrument(rows) {
+            const map = new Map();
+            rows.forEach(row => {
+                const key = instrumentKey(row);
+                if (!map.has(key)) map.set(key, { key, name: instrumentName(row), rows: [] });
+                map.get(key).rows.push(row);
+            });
+            return [...map.values()];
+        }
+
+        // Somma di un campo; NaN se nessuna riga ha un valore
+        function total(rows, key) {
+            const values = rows.map(r => num(r[key])).filter(Number.isFinite);
+            return values.length ? sum(values) : NaN;
+        }
+
+        function pfValues(rows) {
+            const k = state.pfKeys;
+            const cost = total(rows, k.cost);
+            const market = total(rows, k.market);
+            const gain = k.gain ? total(rows, k.gain) : sum(rows.map(r => num(r[k.market]) - num(r[k.cost])));
+            return { cost, market, gain, perc: ratio(gain, cost) };
+        }
+
+        function ecValues(rows) {
+            const result = total(rows, state.ecKeys.result);
+            const average = total(rows, state.ecKeys.average);
+            const values = { result, average, perc: ratio(result, average) };
+            state.components.forEach(c => values['c:' + c] = total(rows, c));
+            return values;
+        }
+
+        function pfInstruments() {
+            const q = state.pfKeys.quantity;
+            let rows = visibleAccounts(state.portfolio);
+            if (!$('pfClosed').checked && q) rows = rows.filter(r => num(r[q]) !== 0 && Number.isFinite(num(r[q])));
+            return groupByInstrument(rows).map(i => ({ ...i, ...pfValues(i.rows) }));
+        }
+
+        function ecInstruments() {
+            const key = state.ecKeys.result;
+            const rows = visibleAccounts(state.yields).filter(r => !key || Number.isFinite(num(r[key])));
+            return groupByInstrument(rows).map(i => ({ ...i, ...ecValues(i.rows) }));
+        }
+
+        const included = (section, list) => list.filter(i => !state.excluded[section].has(i.key));
+        const activeComponents = () => state.components.filter(c => !state.hiddenComponents.has(c));
+
+        function groupLabel(item, group) {
+            if (group === 'instrument') return item.name;
+            const value = (state.classification[item.key] || {})[group];
+            if (!value || value === '---') return tr('int.other', 'Altro');
+            return tr(`dom.${group}:${value}`, value);
+        }
+
+        function setIncluded(section, keys, on) {
+            keys.forEach(key => on ? state.excluded[section].delete(key) : state.excluded[section].add(key));
+            localStorage.setItem(storageKey(), JSON.stringify({ pf: [...state.excluded.pf], ec: [...state.excluded.ec] }));
+            section === 'pf' ? renderPortfolio() : renderEconomic();
+        }
+
+        // ========== COMPONENTI GRAFICHE ==========
+        function kpi(container, label, value, extra, className) {
+            const box = el('div', null, 'kpi');
+            const b = el('b', value, className);
+            if (extra) b.append(el('small', extra));
+            box.append(el('span', label), b);
+            $(container).append(box);
+        }
+
+        function drawChart(id, config) {
+            if (state.charts[id]) state.charts[id].destroy();
+            if (typeof Chart === 'undefined') return;
+            state.charts[id] = new Chart($(id), config);
+        }
+
+        function drawBars(canvasId, boxId, labels, values, onClick) {
+            $(boxId).style.height = Math.max(160, labels.length * 32 + 60) + 'px';
+            drawChart(canvasId, {
+                type: 'bar',
+                data: {
+                    labels: labels.map(l => l.length > 34 ? l.slice(0, 33) + '…' : l),
+                    datasets: [{ data: values, backgroundColor: values.map(v => v < 0 ? NEG_COLOR : POS_COLOR), borderRadius: 4, maxBarThickness: 22 }]
+                },
+                options: {
+                    indexAxis: 'y',
+                    maintainAspectRatio: false,
+                    animation: false,
+                    onClick: (e, hits) => { if (hits.length && onClick) onClick(hits[0].index); },
+                    plugins: {
+                        legend: { display: false },
+                        tooltip: { callbacks: { title: items => labels[items[0].dataIndex], label: item => money(item.raw) } }
+                    },
+                    scales: { x: { ticks: { callback: v => v.toLocaleString(locale()) } }, y: { grid: { display: false } } }
+                }
+            });
+        }
+
+        function sortRows(list, section) {
+            const { col, dir } = state.sort[section];
+            return [...list].sort((a, b) => {
+                if (col === 'name') return dir * a.name.localeCompare(b.name);
+                const x = a[col], y = b[col];
+                if (!Number.isFinite(x)) return Number.isFinite(y) ? 1 : 0;
+                if (!Number.isFinite(y)) return -1;
+                return dir * (x - y);
+            });
+        }
+
+        function instrumentTable(tableId, section, list, columns, totals) {
+            const table = $(tableId);
+            table.replaceChildren();
+            const head = table.createTHead().insertRow();
+
+            const allBox = el('input');
+            allBox.type = 'checkbox';
+            allBox.title = 'Includi / escludi tutti';
+            const count = included(section, list).length;
+            allBox.checked = list.length > 0 && count === list.length;
+            allBox.indeterminate = count > 0 && count < list.length;
+            allBox.onchange = () => setIncluded(section, list.map(i => i.key), allBox.checked);
+            const first = el('th', null, 'left');
+            first.append(allBox);
+            head.append(first);
+
+            [{ col: 'name', label: 'Strumento' }, ...columns].forEach(c => {
+                const s = state.sort[section];
+                const arrow = s.col === c.col ? (s.dir === 1 ? ' ▲' : ' ▼') : '';
+                const th = el('th', c.label + arrow, c.col === 'name' ? 'left' : '');
+                th.onclick = () => {
+                    state.sort[section] = { col: c.col, dir: s.col === c.col ? -s.dir : (c.col === 'name' ? 1 : -1) };
+                    section === 'pf' ? renderPortfolio() : renderEconomic();
+                };
+                head.append(th);
+            });
+
+            const body = table.createTBody();
+            sortRows(list, section).forEach(item => {
+                const on = !state.excluded[section].has(item.key);
+                const row = body.insertRow();
+                row.className = on ? 'row' : 'row off';
+                row.onclick = () => openDetail(section, item.key);
+
+                const box = el('input');
+                box.type = 'checkbox';
+                box.checked = on;
+                box.setAttribute('aria-label', 'Includi ' + item.name);
+                box.onchange = () => setIncluded(section, [item.key], box.checked);
+                const cell = el('td', null, 'left');
+                cell.onclick = e => e.stopPropagation();
+                cell.append(box);
+                row.append(cell, el('td', item.name, 'left'));
+                columns.forEach(c => row.append(el('td', c.format(item[c.col], item), c.signed ? sign(item[c.col]) : '')));
+            });
+
+            const foot = body.insertRow();
+            foot.className = 'total';
+            foot.append(el('td'), el('td', `Totale (${count} di ${list.length})`, 'left'));
+            columns.forEach(c => foot.append(el('td', c.format(totals[c.col]), c.signed ? sign(totals[c.col]) : '')));
+        }
+
+        // ========== 1. PATRIMONIO ==========
+        function renderPortfolio() {
+            const list = pfInstruments();
+            const inc = included('pf', list);
+            const totals = pfValues(inc.flatMap(i => i.rows));
+
+            $('pfKpis').replaceChildren();
+            kpi('pfKpis', `Valore di costo (${state.currency})`, fmt(totals.cost));
+            kpi('pfKpis', `Valore di mercato (${state.currency})`, fmt(totals.market));
+            kpi('pfKpis', `Minus / Plus (${state.currency})`, fmt(totals.gain), pct(totals.perc), sign(totals.gain));
+            kpi('pfKpis', 'Strumenti inclusi', `${inc.length} / ${list.length}`);
+
+            // Torta: solo controvalori positivi, oltre la settima fetta confluisce in "Altri"
+            const group = $('pfGroup').value || 'instrument';
+            const sums = new Map();
+            inc.filter(i => i.market > 0).forEach(i => {
+                const label = groupLabel(i, group);
+                sums.set(label, (sums.get(label) || 0) + i.market);
+            });
+            let slices = [...sums].sort((a, b) => b[1] - a[1]).map((s, i) => ({ label: s[0], value: s[1], color: PALETTE[i], key: null }));
+            if (slices.length > PALETTE.length) {
+                const rest = slices.slice(PALETTE.length - 1);
+                slices = slices.slice(0, PALETTE.length - 1);
+                slices.push({ label: `Altri (${rest.length})`, value: sum(rest.map(s => s.value)), color: OTHER_COLOR });
+            }
+            const base = sum(slices.map(s => s.value));
+
+            drawChart('pieChart', {
+                type: 'pie',
+                data: { labels: slices.map(s => s.label), datasets: [{ data: slices.map(s => s.value), backgroundColor: slices.map(s => s.color), borderColor: '#fff', borderWidth: 2 }] },
+                options: {
+                    maintainAspectRatio: false,
+                    animation: false,
+                    onClick: (e, hits) => {
+                        if (!hits.length || group !== 'instrument') return;
+                        const item = inc.find(i => i.name === slices[hits[0].index].label);
+                        if (item) openDetail('pf', item.key);
+                    },
+                    plugins: { legend: { display: false }, tooltip: { callbacks: { label: c => `${money(c.raw)} (${pct(c.raw / base * 100)})` } } }
+                }
+            });
+
+            $('pieLegend').replaceChildren(...slices.map(s => {
+                const li = el('li');
+                const swatch = el('i');
+                swatch.style.background = s.color;
+                li.append(swatch, el('span', s.label), el('b', pct(s.value / base * 100)));
+                return li;
+            }));
+
+            const rows = list.map(i => ({ ...i, weight: state.excluded.pf.has(i.key) ? NaN : ratio(i.market, totals.market) }));
+            instrumentTable('pfTable', 'pf', rows, [
+                { col: 'cost', label: 'Costo', format: fmt },
+                { col: 'market', label: 'Mercato', format: fmt },
+                { col: 'gain', label: 'Minus/Plus', format: fmt, signed: true },
+                { col: 'perc', label: 'M/P %', format: pct, signed: true },
+                { col: 'weight', label: 'Peso %', format: pct }
+            ], { ...totals, weight: inc.length ? 100 : NaN });
+
+            const notes = [];
+            const missing = Object.entries({ 'valore di costo': 'cost', 'valore di mercato': 'market' })
+                .filter(([, k]) => !state.pfKeys[k]).map(([label]) => label);
+            if (missing.length) notes.push(`ATTENZIONE: campo non trovato per ${missing.join(' e ')}. Adeguare FIELDS nel sorgente.`);
+            const incomplete = inc.filter(i => i.rows.some(r => !Number.isFinite(num(r[state.pfKeys.cost])) || !Number.isFinite(num(r[state.pfKeys.market])))).length;
+            if (incomplete) notes.push(`${incomplete} strumenti hanno costo o controvalore mancante in almeno una riga: i totali possono essere parziali.`);
+            const negatives = inc.filter(i => i.market < 0).length;
+            if (negatives) notes.push(`${negatives} strumenti con controvalore negativo sono nei totali ma non nella torta.`);
+            notes.push(`Campi letti: costo = ${state.pfKeys.cost || '—'}, mercato = ${state.pfKeys.market || '—'}, minus/plus = ${state.pfKeys.gain || 'mercato − costo'}.`);
+            $('pfNote').textContent = notes.join(' ');
+        }
+
+        // ========== 2. ECONOMICO ==========
+        function renderEconomic() {
+            const list = ecInstruments();
+            const inc = included('ec', list);
+            const totals = ecValues(inc.flatMap(i => i.rows));
+            const components = activeComponents();
+
+            $('ecKpis').replaceChildren();
+            kpi('ecKpis', `Risultato totale (${state.currency})`, fmt(totals.result), pct(totals.perc), sign(totals.result));
+            kpi('ecKpis', `Giacenza media (${state.currency})`, fmt(totals.average));
+            components.forEach(c => kpi('ecKpis', tr(c, c), fmt(totals['c:' + c]), null, sign(totals['c:' + c])));
+
+            const view = $('ecView').value;
+            const measure = $('ecMeasure').value || 'result';
+            const measureLabel = $('ecMeasure').selectedOptions[0]?.textContent || '';
+            $('ecMeasureLabel').hidden = view === 'components';
+
+            if (view === 'components') {
+                drawBars('barChart', 'barBox', components.map(c => tr(c, c)), components.map(c => totals['c:' + c] || 0), index => {
+                    $('ecView').value = 'instrument';
+                    $('ecMeasure').value = 'c:' + components[index];
+                    renderEconomic();
+                });
+            } else {
+                const sums = new Map();
+                const keys = new Map();
+                inc.filter(i => Number.isFinite(i[measure])).forEach(i => {
+                    const label = groupLabel(i, view);
+                    sums.set(label, (sums.get(label) || 0) + i[measure]);
+                    keys.set(label, i.key);
+                });
+                const bars = [...sums].sort((a, b) => b[1] - a[1]);
+                drawBars('barChart', 'barBox', bars.map(b => b[0]), bars.map(b => b[1]),
+                    view === 'instrument' ? index => openDetail('ec', keys.get(bars[index][0])) : null);
+            }
+
+            instrumentTable('ecTable', 'ec', list, [
+                { col: 'result', label: 'Risultato', format: fmt, signed: true },
+                { col: 'perc', label: 'Rend. %', format: pct, signed: true },
+                { col: 'average', label: 'Giacenza media', format: fmt },
+                ...components.map(c => ({ col: 'c:' + c, label: tr(c, c), format: fmt, signed: true }))
+            ], totals);
+
+            const notes = [];
+            if (!state.ecKeys.result) notes.push('ATTENZIONE: campo del risultato totale non trovato. Adeguare FIELDS nel sorgente.');
+            if (view === 'components') notes.push('Cliccare una barra per vedere il dettaglio per strumento di quella componente.');
+            else notes.push(`Barre: ${measureLabel}.`);
+            notes.push('Le componenti sono le colonne di importo di getportfolioyield; il risultato totale è letto dal server, non ricalcolato sommandole.');
+            $('ecNote').textContent = notes.join(' ');
+        }
+
+        // ========== DETTAGLIO STRUMENTO ==========
+        let detailContext = null;
+
+        function openDetail(section, key) {
+            const item = (section === 'pf' ? pfInstruments() : ecInstruments()).find(i => i.key === key);
+            if (!item) return;
+            detailContext = { section, key };
+
+            $('detailTitle').textContent = item.name;
+            $('detailSubtitle').textContent = `${key} · ${section === 'pf' ? 'Patrimonio' : 'Economico'} · importi in ${state.currency}`;
+            $('detailInclude').checked = !state.excluded[section].has(key);
+
+            $('detailKpis').replaceChildren();
+            if (section === 'pf') {
+                kpi('detailKpis', 'Valore di costo', fmt(item.cost));
+                kpi('detailKpis', 'Valore di mercato', fmt(item.market));
+                kpi('detailKpis', 'Minus / Plus', fmt(item.gain), pct(item.perc), sign(item.gain));
+            } else {
+                kpi('detailKpis', 'Risultato totale', fmt(item.result), pct(item.perc), sign(item.result));
+                kpi('detailKpis', 'Giacenza media', fmt(item.average));
+            }
+
+            // Tutte le colonne restituite dal server, una riga per rapporto
+            const order = state.manifest[section === 'pf' ? 'portfolio' : 'portfolio_yield'] || [];
+            const present = new Set(item.rows.flatMap(r => Object.keys(r)));
+            const columns = [...new Set([...order, ...present])].filter(c => present.has(c));
+            const table = $('detailTable');
+            table.replaceChildren();
+            const head = table.createTHead().insertRow();
+            columns.forEach(c => head.append(el('th', tr(c, c))));
+            const body = table.createTBody();
+            item.rows.forEach(r => {
+                const row = body.insertRow();
+                columns.forEach(c => {
+                    const isText = /^id_|ticker|date|data|description/i.test(c) || !Number.isFinite(num(r[c]));
+                    row.append(el('td', isText ? (r[c] ?? '') : fmt(num(r[c]))));
+                });
+            });
+
+            $('detail').showModal();
+
+            const components = section === 'ec' ? activeComponents() : [];
+            $('detailBarBox').hidden = !components.length;
+            if (components.length) {
+                drawBars('detailChart', 'detailBarBox', components.map(c => tr(c, c)), components.map(c => item['c:' + c] || 0));
+            }
+        }
+
+        function openPage(page) {
+            const params = new URLSearchParams({
+                username: cred.username, token: cred.token, language: cred.language,
+                id_instrument: detailContext.key, currency: state.currency
+            });
+            window.open(`${page}?${params}`, '_blank');
+        }
+
+        // ========== INIZIALIZZAZIONE ==========
+        function fillSelectors() {
+            const groups = state.manifest.classification && state.manifest.classification.length
+                ? state.manifest.classification
+                : [...new Set(Object.values(state.classification).flatMap(c => Object.keys(c)))]
+                    .filter(k => !/^id_|description/i.test(k));
+
+            const option = (value, label) => Object.assign(el('option', label), { value });
+            $('pfGroup').replaceChildren(option('instrument', 'Strumento'), ...groups.map(g => option(g, tr(g, g))));
+            groups.forEach(g => $('ecView').append(option(g, 'Per ' + tr(g, g))));
+            $('ecMeasure').replaceChildren(option('result', 'Risultato totale'), ...state.components.map(c => option('c:' + c, tr(c, c))));
+
+            $('ecChips').replaceChildren(el('span', 'Componenti:'), ...state.components.map(c => {
+                const label = el('label');
+                const box = el('input');
+                box.type = 'checkbox';
+                box.checked = true;
+                box.onchange = () => {
+                    box.checked ? state.hiddenComponents.delete(c) : state.hiddenComponents.add(c);
+                    renderEconomic();
+                };
+                label.append(box, document.createTextNode(tr(c, c)));
+                return label;
+            }));
+        }
+
+        function showSection(prefix, error, rows, render) {
+            const message = $(prefix + 'Message');
+            if (error) {
+                message.textContent = 'Errore nel caricamento: ' + error.message;
+                message.className = 'error';
+            } else if (!rows.length) {
+                message.textContent = 'Nessun dato disponibile per il filtro corrente.';
+            } else {
+                message.hidden = true;
+                $(prefix + 'Body').hidden = false;
+                render();
+            }
+        }
+
+        async function init() {
+            if (!cred.username || !cred.token) return redirectToLogin();
+            $('username').textContent = cred.username;
+
+            try {
+                const saved = JSON.parse(localStorage.getItem(storageKey()) || '{}');
+                state.excluded = { pf: new Set(saved.pf), ec: new Set(saved.ec) };
+            } catch (e) { /* nessuna esclusione salvata */ }
+
+            [state.manifest, state.translations] = await Promise.all([
+                fetchJson('lang/manifest.json'),
+                fetchJson(`lang/${encodeURIComponent(cred.language)}.json`)
+            ]);
+            $('userLabel').textContent = tr('int.user.label', 'Utente:');
+
+            try {
+                await loadFilter();
+            } catch (error) {
+                $('globalMessage').className = 'error';
+                $('globalMessage').textContent = `Filtro non letto (${error.message}): tutti i rapporti, divisa ${state.currency}.`;
+                $('currency').textContent = state.currency;
+            }
+
+            const [pf, ec, cls] = await Promise.allSettled([post('getportfolio'), post('getportfolioyield'), post('getclassification')]);
+
+            if (pf.status === 'fulfilled') {
+                state.portfolio = asList(pf.value.portfolio || pf.value);
+                addClassification(pf.value.classification);
+            }
+            if (ec.status === 'fulfilled') {
+                state.yields = asList(ec.value.portfolioyield || ec.value);
+                addClassification(ec.value.classification);
+            }
+            // getclassification per ultima: in caso di differenze prevale
+            if (cls.status === 'fulfilled') addClassification(cls.value.classification || cls.value.data || cls.value);
+            else console.warn('Classificazione non disponibile:', cls.reason);
+
+            prepareKeys();
+            fillSelectors();
+            showSection('pf', pf.reason, state.portfolio, renderPortfolio);
+            showSection('ec', ec.reason, state.yields, renderEconomic);
+        }
+
+        $('pfGroup').onchange = renderPortfolio;
+        $('pfClosed').onchange = renderPortfolio;
+        $('ecView').onchange = renderEconomic;
+        $('ecMeasure').onchange = renderEconomic;
+        $('detailInclude').onchange = e => setIncluded(detailContext.section, [detailContext.key], e.target.checked);
+        $('detailClose').onclick = () => $('detail').close();
+        $('detailCard').onclick = () => openPage('dashboard-detail-instrument.html');
+        $('detailPrices').onclick = () => openPage('dashboard-graph-prices.html');
+        $('reloadBtn').onclick = () => location.reload();
+        $('backBtn').onclick = () => location.href = 'dashboard.html';
+        $('logoutBtn').onclick = async () => {
+            try { await post('logout', { filter: cred.filter }); } catch (e) { console.warn(e); }
+            redirectToLogin();
+        };
+
+        init();
+    </script>
+</body>
+
+</html>
