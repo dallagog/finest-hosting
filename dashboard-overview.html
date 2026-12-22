@@ -4,7 +4,7 @@
 <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Overview 0.1</title>
+    <title>Overview 0.2</title>
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
     <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
     <link rel="icon" type="image/png" href="images/icon-finest.png">
@@ -108,14 +108,38 @@
             cursor: pointer;
         }
 
-        .panel>summary {
+        .tabs {
+            display: flex;
+            gap: 8px;
+            margin-bottom: 16px;
+            flex-wrap: wrap;
+        }
+
+        .tab-btn {
+            background: #fff;
+            color: #000;
+            border: 1px solid #000;
+            padding: 10px 18px;
+            font-size: 13px;
+            font-weight: 700;
+            border-radius: 6px;
             cursor: pointer;
+            transition: background .15s, color .15s;
+        }
+
+        .tab-btn:hover {
+            background: #eee;
+        }
+
+        .tab-btn.active {
+            background: #000;
+            color: #fff;
+        }
+
+        .panel-title {
             font-size: 18px;
             font-weight: 700;
             color: #000;
-        }
-
-        .panel[open]>summary {
             border-bottom: 1px solid #eee;
             padding-bottom: 12px;
             margin-bottom: 15px;
@@ -425,8 +449,17 @@
 
     <div id="globalMessage"></div>
 
-    <details class="panel" id="patrimonio" open>
-        <summary>1. Patrimonio</summary>
+    <nav class="tabs" role="tablist" aria-label="Schemi">
+        <button type="button" class="tab-btn active" role="tab" aria-selected="true" data-tab="patrimonio">1.
+            Patrimonio</button>
+        <button type="button" class="tab-btn" role="tab" aria-selected="false" data-tab="economico">2.
+            Economico</button>
+        <button type="button" class="tab-btn" role="tab" aria-selected="false" data-tab="andamentale">3.
+            Andamentale</button>
+    </nav>
+
+    <section class="panel" id="patrimonio" role="tabpanel">
+        <h2 class="panel-title">1. Patrimonio</h2>
         <div id="pfMessage">Caricamento in corso...</div>
         <div id="pfBody" hidden>
             <div class="kpis" id="pfKpis"></div>
@@ -444,10 +477,10 @@
             </div>
             <div class="note" id="pfNote"></div>
         </div>
-    </details>
+    </section>
 
-    <details class="panel" id="economico" open>
-        <summary>2. Economico</summary>
+    <section class="panel" id="economico" role="tabpanel" hidden>
+        <h2 class="panel-title">2. Economico</h2>
         <div id="ecMessage">Caricamento in corso...</div>
         <div id="ecBody" hidden>
             <div class="kpis" id="ecKpis"></div>
@@ -469,14 +502,14 @@
             </div>
             <div class="note" id="ecNote"></div>
         </div>
-    </details>
+    </section>
 
-    <details class="panel" id="andamentale">
-        <summary>3. Andamentale</summary>
+    <section class="panel" id="andamentale" role="tabpanel" hidden>
+        <h2 class="panel-title">3. Andamentale</h2>
         <div class="placeholder" id="trendContainer">
             <i class="fa fa-line-chart"></i> Sezione predisposta: il contenuto verrà definito in seguito.
         </div>
-    </details>
+    </section>
 
     <dialog id="detail">
         <div class="dialog-head">
@@ -1348,6 +1381,24 @@
             showSection('ec', ec.reason, state.yields, renderEconomic);
         }
 
+        function selectTab(tabId) {
+            document.querySelectorAll('.tab-btn').forEach(btn => {
+                const active = btn.dataset.tab === tabId;
+                btn.classList.toggle('active', active);
+                btn.setAttribute('aria-selected', String(active));
+            });
+            ['patrimonio', 'economico', 'andamentale'].forEach(id => {
+                $(id).hidden = id !== tabId;
+            });
+            if (tabId === 'economico' && !$('ecBody').hidden && state.charts.barChart) {
+                state.charts.barChart.resize();
+            }
+        }
+
+        document.querySelectorAll('.tab-btn').forEach(btn => {
+            btn.addEventListener('click', () => selectTab(btn.dataset.tab));
+        });
+
         $('pfClosed').onchange = renderPortfolio;
         $('ecView').onchange = renderEconomic;
         $('ecMeasure').onchange = renderEconomic;
@@ -1362,6 +1413,7 @@
             else location.href = 'dashboard.html';
         };
 
+        selectTab('patrimonio');
         init();
     </script>
 </body>
