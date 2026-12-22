@@ -281,6 +281,24 @@
             text-decoration: line-through;
         }
 
+        tbody tr.group {
+            background: #ececec;
+            font-weight: 700;
+            cursor: pointer;
+        }
+
+        tbody tr.group:hover {
+            background: #e2e2e2;
+        }
+
+        tbody tr.group.off td:not(:first-child) {
+            opacity: .4;
+        }
+
+        tr.child td.name {
+            padding-left: 30px;
+        }
+
         tr.total td {
             font-weight: 700;
             border-top: 2px solid #000;
@@ -355,8 +373,7 @@
         </div>
         <div>
             <button id="reloadBtn"><i class="fa fa-refresh"></i> Aggiorna</button>
-            <button id="backBtn"><i class="fa fa-th-large"></i> Dashboard</button>
-            <button id="logoutBtn" class="danger"><i class="fa fa-sign-out"></i> Logout</button>
+            <button id="closeBtn" class="danger"><i class="fa fa-times"></i> <span id="closeText">Chiudi</span></button>
         </div>
     </div>
 
@@ -368,7 +385,8 @@
         <div id="pfBody" hidden>
             <div class="kpis" id="pfKpis"></div>
             <div class="controls">
-                <label>Composizione per <select id="pfGroup"></select></label>
+                <label>Raggruppa per <select id="pfGroup"></select></label>
+                <button id="pfToggle"></button>
                 <label><input type="checkbox" id="pfClosed"> Mostra posizioni chiuse (storico)</label>
             </div>
             <div class="pie-layout">
@@ -388,10 +406,12 @@
         <div id="ecBody" hidden>
             <div class="kpis" id="ecKpis"></div>
             <div class="controls">
-                <label>Vista
+                <label>Raggruppa per <select id="ecGroup"></select></label>
+                <button id="ecToggle"></button>
+                <label>Grafico
                     <select id="ecView">
+                        <option value="group" id="ecViewGroup">Per settore</option>
                         <option value="components">Per componente</option>
-                        <option value="instrument">Per strumento</option>
                     </select>
                 </label>
                 <label id="ecMeasureLabel">Valore <select id="ecMeasure"></select></label>
@@ -474,7 +494,9 @@
             components: [],
             hiddenComponents: new Set(),
             excluded: { pf: new Set(), ec: new Set() },
-            sort: { pf: { col: 'market', dir: -1 }, ec: { col: 'result', dir: -1 } },
+            sort: { pf: { col: 'market', dir: -1 }, ec: { col: 'result', dir: -1 }, detail: { col: null, dir: -1 } },
+            group: { pf: 'sector', ec: 'sector' },
+            open: { pf: new Set(), ec: new Set() }, // gruppi aperti; '*' = elenco titoli senza raggruppamento
             charts: {}
         };
 
@@ -677,10 +699,13 @@
         const included = (section, list) => list.filter(i => !state.excluded[section].has(i.key));
         const activeComponents = () => state.components.filter(c => !state.hiddenComponents.has(c));
 
+        const GROUP_NAMES = { sector: 'Settore', industry: 'Industria', instrument_type: 'Tipo strumento', code_market: 'Mercato' };
+        const groupName = g => tr(g, GROUP_NAMES[g] || g);
+
         function groupLabel(item, group) {
-            if (group === 'instrument') return item.name;
+            if (group === 'none') return item.name;
             const value = (state.classification[item.key] || {})[group];
-            if (!value || value === '---') return tr('int.other', 'Altro');
+            if (!value || value === '---') return tr(`dom.${group}:---`, tr('int.other', 'Altro'));
             return tr(`dom.${group}:${value}`, value);
         }
 
@@ -738,56 +763,110 @@
             });
         }
 
+        function groupKeys(section, list) {
+            const group = state.group[section];
+            return group === 'none' ? ['*'] : [...new Set(list.map(i => groupLabel(i, group)))];
+        }
+
+        const rerender = section => section === 'pf' ? renderPortfolio() : renderEconomic();
+
+        function toggleGroup(section, key) {
+            const open = state.open[section];
+            open.has(key) ? open.delete(key) : open.add(key);
+            rerender(section);
+        }
+
+        function includeBox(section, items, label) {
+            const box = el('input');
+            box.type = 'checkbox';
+            const count = included(section, items).length;
+            box.checked = items.length > 0 && count === items.length;
+            box.indeterminate = count > 0 && count < items.length;
+            box.setAttribute('aria-label', 'Includi ' + label);
+            box.onclick = e => e.stopPropagation();
+            box.onchange = () => setIncluded(section, items.map(i => i.key), box.checked);
+            return box;
+        }
+
         function instrumentTable(tableId, section, list, columns, totals) {
             const table = $(tableId);
             table.replaceChildren();
             const head = table.createTHead().insertRow();
+            const group = state.group[section];
+            const open = state.open[section];
 
-            const allBox = el('input');
-            allBox.type = 'checkbox';
-            allBox.title = 'Includi / escludi tutti';
-            const count = included(section, list).length;
-            allBox.checked = list.length > 0 && count === list.length;
-            allBox.indeterminate = count > 0 && count < list.length;
-            allBox.onchange = () => setIncluded(section, list.map(i => i.key), allBox.checked);
             const first = el('th', null, 'left');
-            first.append(allBox);
+            first.append(includeBox(section, list, 'tutti'));
             head.append(first);
 
-            [{ col: 'name', label: 'Strumento' }, ...columns].forEach(c => {
+            const nameLabel = group === 'none' ? 'Strumento' : `${groupName(group)} / Strumento`;
+            [{ col: 'name', label: nameLabel }, ...columns].forEach(c => {
                 const s = state.sort[section];
                 const arrow = s.col === c.col ? (s.dir === 1 ? ' ▲' : ' ▼') : '';
                 const th = el('th', c.label + arrow, c.col === 'name' ? 'left' : '');
                 th.onclick = () => {
                     state.sort[section] = { col: c.col, dir: s.col === c.col ? -s.dir : (c.col === 'name' ? 1 : -1) };
-                    section === 'pf' ? renderPortfolio() : renderEconomic();
+                    rerender(section);
                 };
                 head.append(th);
             });
 
             const body = table.createTBody();
-            sortRows(list, section).forEach(item => {
+            const cells = (row, values) => columns.forEach(c =>
+                row.append(el('td', c.format(values[c.col]), c.signed ? sign(values[c.col]) : '')));
+
+            const instrumentRow = (item, child) => {
                 const on = !state.excluded[section].has(item.key);
                 const row = body.insertRow();
-                row.className = on ? 'row' : 'row off';
+                row.className = `row${on ? '' : ' off'}${child ? ' child' : ''}`;
                 row.onclick = () => openDetail(section, item.key);
-
-                const box = el('input');
-                box.type = 'checkbox';
-                box.checked = on;
-                box.setAttribute('aria-label', 'Includi ' + item.name);
-                box.onchange = () => setIncluded(section, [item.key], box.checked);
                 const cell = el('td', null, 'left');
                 cell.onclick = e => e.stopPropagation();
-                cell.append(box);
-                row.append(cell, el('td', item.name, 'left'));
-                columns.forEach(c => row.append(el('td', c.format(item[c.col], item), c.signed ? sign(item[c.col]) : '')));
-            });
+                cell.append(includeBox(section, [item], item.name));
+                row.append(cell, el('td', item.name, 'left name'));
+                cells(row, item);
+            };
 
+            if (group === 'none') {
+                if (open.has('*')) sortRows(list, section).forEach(item => instrumentRow(item, false));
+            } else {
+                const values = section === 'pf' ? pfValues : ecValues;
+                const groups = groupKeys(section, list).map(label => {
+                    const items = list.filter(i => groupLabel(i, group) === label);
+                    const inc = included(section, items);
+                    const v = values(inc.flatMap(i => i.rows));
+                    if (section === 'pf') v.weight = ratio(v.market, totals.market);
+                    return { name: label, items, count: inc.length, ...v };
+                });
+                sortRows(groups, section).forEach(g => {
+                    const row = body.insertRow();
+                    row.className = g.count ? 'group' : 'group off';
+                    row.onclick = () => toggleGroup(section, g.name);
+                    const cell = el('td', null, 'left');
+                    cell.onclick = e => e.stopPropagation();
+                    cell.append(includeBox(section, g.items, g.name));
+                    const title = el('td', `${open.has(g.name) ? '▼' : '▶'} ${g.name} (${g.items.length})`, 'left');
+                    title.setAttribute('aria-expanded', open.has(g.name));
+                    row.append(cell, title);
+                    cells(row, g);
+                    if (open.has(g.name)) sortRows(g.items, section).forEach(item => instrumentRow(item, true));
+                });
+            }
+
+            const count = included(section, list).length;
             const foot = body.insertRow();
             foot.className = 'total';
             foot.append(el('td'), el('td', `Totale (${count} di ${list.length})`, 'left'));
-            columns.forEach(c => foot.append(el('td', c.format(totals[c.col]), c.signed ? sign(totals[c.col]) : '')));
+            cells(foot, totals);
+
+            const keys = groupKeys(section, list);
+            const allOpen = keys.every(k => open.has(k));
+            const button = $(section + 'Toggle');
+            button.textContent = allOpen ? 'Chiudi dettaglio titoli' : 'Apri dettaglio titoli';
+            button.onclick = () => {
+                state.open[section] = new Set(allOpen ? [] : keys);
+                rerender(section);
+            };
         }
 
         // ========== 1. PATRIMONIO ==========
@@ -803,7 +882,7 @@
             kpi('pfKpis', 'Strumenti inclusi', `${inc.length} / ${list.length}`);
 
             // Torta: solo controvalori positivi, oltre la settima fetta confluisce in "Altri"
-            const group = $('pfGroup').value || 'instrument';
+            const group = state.group.pf;
             const sums = new Map();
             inc.filter(i => i.market > 0).forEach(i => {
                 const label = groupLabel(i, group);
@@ -824,8 +903,10 @@
                     maintainAspectRatio: false,
                     animation: false,
                     onClick: (e, hits) => {
-                        if (!hits.length || group !== 'instrument') return;
-                        const item = inc.find(i => i.name === slices[hits[0].index].label);
+                        if (!hits.length) return;
+                        const label = slices[hits[0].index].label;
+                        if (group !== 'none') return toggleGroup('pf', label);
+                        const item = inc.find(i => i.name === label);
                         if (item) openDetail('pf', item.key);
                     },
                     plugins: { legend: { display: false }, tooltip: { callbacks: { label: c => `${money(c.raw)} (${pct(c.raw / base * 100)})` } } }
@@ -874,27 +955,32 @@
             components.forEach(c => kpi('ecKpis', tr(c, c), fmt(totals['c:' + c]), null, sign(totals['c:' + c])));
 
             const view = $('ecView').value;
+            const group = state.group.ec;
             const measure = $('ecMeasure').value || 'result';
             const measureLabel = $('ecMeasure').selectedOptions[0]?.textContent || '';
             $('ecMeasureLabel').hidden = view === 'components';
+            $('ecViewGroup').textContent = 'Per ' + (group === 'none' ? 'strumento' : groupName(group).toLowerCase());
 
             if (view === 'components') {
-                drawBars('barChart', 'barBox', components.map(c => tr(c, c)), components.map(c => totals['c:' + c] || 0), index => {
-                    $('ecView').value = 'instrument';
-                    $('ecMeasure').value = 'c:' + components[index];
+                const bars = components.map(c => ({ c, value: totals['c:' + c] || 0 })).sort((a, b) => b.value - a.value);
+                drawBars('barChart', 'barBox', bars.map(b => tr(b.c, b.c)), bars.map(b => b.value), index => {
+                    $('ecView').value = 'group';
+                    $('ecMeasure').value = 'c:' + bars[index].c;
                     renderEconomic();
                 });
             } else {
                 const sums = new Map();
                 const keys = new Map();
                 inc.filter(i => Number.isFinite(i[measure])).forEach(i => {
-                    const label = groupLabel(i, view);
+                    const label = groupLabel(i, group);
                     sums.set(label, (sums.get(label) || 0) + i[measure]);
                     keys.set(label, i.key);
                 });
                 const bars = [...sums].sort((a, b) => b[1] - a[1]);
-                drawBars('barChart', 'barBox', bars.map(b => b[0]), bars.map(b => b[1]),
-                    view === 'instrument' ? index => openDetail('ec', keys.get(bars[index][0])) : null);
+                drawBars('barChart', 'barBox', bars.map(b => b[0]), bars.map(b => b[1]), index => {
+                    if (group === 'none') openDetail('ec', keys.get(bars[index][0]));
+                    else toggleGroup('ec', bars[index][0]);
+                });
             }
 
             instrumentTable('ecTable', 'ec', list, [
@@ -906,8 +992,8 @@
 
             const notes = [];
             if (!state.ecKeys.result) notes.push('ATTENZIONE: campo del risultato totale non trovato. Adeguare FIELDS nel sorgente.');
-            if (view === 'components') notes.push('Cliccare una barra per vedere il dettaglio per strumento di quella componente.');
-            else notes.push(`Barre: ${measureLabel}.`);
+            if (view === 'components') notes.push('Cliccare una barra per vedere come quella componente si distribuisce.');
+            else notes.push(`Barre: ${measureLabel}. Cliccare ${group === 'none' ? 'una barra per il dettaglio dello strumento' : 'una barra per aprire o chiudere il gruppo'}.`);
             notes.push('Le componenti sono le colonne di importo di getportfolioyield; il risultato totale è letto dal server, non ricalcolato sommandole.');
             $('ecNote').textContent = notes.join(' ');
         }
@@ -934,30 +1020,52 @@
                 kpi('detailKpis', 'Giacenza media', fmt(item.average));
             }
 
-            // Tutte le colonne restituite dal server, una riga per rapporto
-            const order = state.manifest[section === 'pf' ? 'portfolio' : 'portfolio_yield'] || [];
-            const present = new Set(item.rows.flatMap(r => Object.keys(r)));
-            const columns = [...new Set([...order, ...present])].filter(c => present.has(c));
-            const table = $('detailTable');
-            table.replaceChildren();
-            const head = table.createTHead().insertRow();
-            columns.forEach(c => head.append(el('th', tr(c, c))));
-            const body = table.createTBody();
-            item.rows.forEach(r => {
-                const row = body.insertRow();
-                columns.forEach(c => {
-                    const isText = /^id_|ticker|date|data|description/i.test(c) || !Number.isFinite(num(r[c]));
-                    row.append(el('td', isText ? (r[c] ?? '') : fmt(num(r[c]))));
-                });
-            });
+            const mainKey = section === 'pf' ? state.pfKeys.market : state.ecKeys.result;
+            state.sort.detail = { col: mainKey, dir: -1 };
+            renderDetailTable(section, item);
 
             $('detail').showModal();
 
             const components = section === 'ec' ? activeComponents() : [];
             $('detailBarBox').hidden = !components.length;
             if (components.length) {
-                drawBars('detailChart', 'detailBarBox', components.map(c => tr(c, c)), components.map(c => item['c:' + c] || 0));
+                const bars = components.map(c => ({ c, value: item['c:' + c] || 0 })).sort((a, b) => b.value - a.value);
+                drawBars('detailChart', 'detailBarBox', bars.map(b => tr(b.c, b.c)), bars.map(b => b.value));
             }
+        }
+
+        // Tutte le colonne restituite dal server, una riga per rapporto, ordinabili
+        function renderDetailTable(section, item) {
+            const order = state.manifest[section === 'pf' ? 'portfolio' : 'portfolio_yield'] || [];
+            const present = new Set(item.rows.flatMap(r => Object.keys(r)));
+            const columns = [...new Set([...order, ...present])].filter(c => present.has(c));
+            const isText = (c, v) => /^id_|ticker|date|data|description/i.test(c) || !Number.isFinite(num(v));
+            const { col, dir } = state.sort.detail;
+            const empty = v => v === undefined || v === null || v === '';
+
+            const rows = [...item.rows].sort((a, b) => {
+                if (!col) return 0;
+                const x = a[col], y = b[col];
+                if (empty(x) || empty(y)) return empty(x) - empty(y);
+                return dir * (isText(col, x) || isText(col, y) ? String(x).localeCompare(String(y)) : num(x) - num(y));
+            });
+
+            const table = $('detailTable');
+            table.replaceChildren();
+            const head = table.createTHead().insertRow();
+            columns.forEach(c => {
+                const th = el('th', tr(c, c) + (c === col ? (dir === 1 ? ' ▲' : ' ▼') : ''));
+                th.onclick = () => {
+                    state.sort.detail = { col: c, dir: c === col ? -dir : -1 };
+                    renderDetailTable(section, item);
+                };
+                head.append(th);
+            });
+            const body = table.createTBody();
+            rows.forEach(r => {
+                const row = body.insertRow();
+                columns.forEach(c => row.append(el('td', isText(c, r[c]) ? (r[c] ?? '') : fmt(num(r[c])))));
+            });
         }
 
         function openPage(page) {
@@ -970,14 +1078,24 @@
 
         // ========== INIZIALIZZAZIONE ==========
         function fillSelectors() {
-            const groups = state.manifest.classification && state.manifest.classification.length
-                ? state.manifest.classification
-                : [...new Set(Object.values(state.classification).flatMap(c => Object.keys(c)))]
-                    .filter(k => !/^id_|description/i.test(k));
+            const inData = [...new Set(Object.values(state.classification).flatMap(c => Object.keys(c)))]
+                .filter(k => !/^id_|description/i.test(k));
+            const listed = state.manifest.classification && state.manifest.classification.length
+                ? state.manifest.classification : inData;
+            const groups = [...new Set([...(inData.includes('sector') ? ['sector'] : []), ...listed])];
 
             const option = (value, label) => Object.assign(el('option', label), { value });
-            $('pfGroup').replaceChildren(option('instrument', 'Strumento'), ...groups.map(g => option(g, tr(g, g))));
-            groups.forEach(g => $('ecView').append(option(g, 'Per ' + tr(g, g))));
+            ['pf', 'ec'].forEach(section => {
+                const select = $(section + 'Group');
+                select.replaceChildren(option('none', 'Nessun raggruppamento'), ...groups.map(g => option(g, groupName(g))));
+                if (!groups.includes(state.group[section])) state.group[section] = 'none';
+                select.value = state.group[section];
+                select.onchange = () => {
+                    state.group[section] = select.value;
+                    state.open[section].clear();
+                    rerender(section);
+                };
+            });
             $('ecMeasure').replaceChildren(option('result', 'Risultato totale'), ...state.components.map(c => option('c:' + c, tr(c, c))));
 
             $('ecChips').replaceChildren(el('span', 'Componenti:'), ...state.components.map(c => {
@@ -1022,6 +1140,7 @@
                 fetchJson(`lang/${encodeURIComponent(cred.language)}.json`)
             ]);
             $('userLabel').textContent = tr('int.user.label', 'Utente:');
+            $('closeText').textContent = tr('int.close', 'Chiudi');
 
             try {
                 await loadFilter();
@@ -1051,7 +1170,6 @@
             showSection('ec', ec.reason, state.yields, renderEconomic);
         }
 
-        $('pfGroup').onchange = renderPortfolio;
         $('pfClosed').onchange = renderPortfolio;
         $('ecView').onchange = renderEconomic;
         $('ecMeasure').onchange = renderEconomic;
@@ -1060,10 +1178,10 @@
         $('detailCard').onclick = () => openPage('dashboard-detail-instrument.html');
         $('detailPrices').onclick = () => openPage('dashboard-graph-prices.html');
         $('reloadBtn').onclick = () => location.reload();
-        $('backBtn').onclick = () => location.href = 'dashboard.html';
-        $('logoutBtn').onclick = async () => {
-            try { await post('logout', { filter: cred.filter }); } catch (e) { console.warn(e); }
-            redirectToLogin();
+        // Chiude la scheda se aperta da script, altrimenti torna alla dashboard
+        $('closeBtn').onclick = () => {
+            if (window.opener) window.close();
+            else location.href = 'dashboard.html';
         };
 
         init();
