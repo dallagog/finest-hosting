@@ -4,7 +4,7 @@
 <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Overview 0.5</title>
+    <title>Overview 0.1</title>
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
     <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
     <link rel="icon" type="image/png" href="images/icon-finest.png">
@@ -744,16 +744,12 @@
             quantity: ['quantity', 'quantità', 'qta'],
             result: ['RISTOT'],
             average: ['GIACMED'],
-            // Campi opzionali per l'Overview (se assenti, vengono individuati tra le componenti di getportfolioyield)
-            trading: ['UP', 'UPNEG', 'UTIPER', 'UTILE_PERDITA', 'negoziazione'],
+            trading: ['U/P negoziazione', 'UPNEG', 'UP', 'UTIPER', 'UTILE_PERDITA', 'negoziazione'],
             income: ['RE', 'RENDITE', 'CEDOLE', 'DIVIDENDI']
         };
-        // null = componenti riconosciute in automatico; oppure elenco esplicito, es. ['CAMPO1', 'CAMPO2']
         const YIELD_COMPONENTS = null;
-        // Colonne numeriche che non sono importi da sommare
         const NOT_AMOUNT = /^id_|ticker|quantit|qta|%|per@|price|prezzo|cambio|rate|currency|divisa|date|data|^anno$|year/i;
 
-        // Palette categorica in ordine fisso; "Altri" in grigio
         const PALETTE = ['#2a78d6', '#1baf7a', '#eda100', '#008300', '#4a3aa7', '#e34948', '#e87ba4', '#eb6834'];
         const OTHER_COLOR = '#a5a5a0';
         const POS_COLOR = '#2a78d6', NEG_COLOR = '#e34948';
@@ -780,11 +776,10 @@
             excluded: { pf: new Set(), ec: new Set() },
             sort: { pf: { col: 'market', dir: -1 }, ec: { col: 'result', dir: -1 }, detail: { col: null, dir: -1 } },
             group: { pf: 'sector', ec: 'sector' },
-            open: { pf: new Set(), ec: new Set() }, // gruppi aperti; '*' = elenco titoli senza raggruppamento
+            open: { pf: new Set(), ec: new Set() },
             charts: {}
         };
 
-        // ========== UTILITY ==========
         const $ = id => document.getElementById(id);
         const tr = (key, fallback) => state.translations[key] || fallback || key;
         const storageKey = () => 'overviewExcluded:' + cred.username;
@@ -844,7 +839,6 @@
             return rows.filter(r => r.id_account === undefined || selected.has(normalizeAccount(r.id_account)));
         }
 
-        // ========== API ==========
         function redirectToLogin() {
             localStorage.clear();
             window.location.href = 'login.html';
@@ -866,7 +860,6 @@
             return data;
         }
 
-        // Accetta array, stringa JSON o stringa con apici singoli
         function asList(value) {
             if (Array.isArray(value)) return value;
             if (typeof value !== 'string') return [];
@@ -912,7 +905,6 @@
             $('period').textContent = [f.date_start, f.date_end].filter(Boolean).join(' → ');
         }
 
-        // ========== PREPARAZIONE DATI ==========
         function prepareKeys() {
             state.pfKeys = {
                 cost: findKey(state.portfolio, FIELDS.cost),
@@ -947,7 +939,6 @@
             return [...map.values()];
         }
 
-        // Somma di un campo; NaN se nessuna riga ha un valore
         function total(rows, key) {
             if (!key) return NaN;
             const values = rows.map(r => num(r[key])).filter(Number.isFinite);
@@ -1003,6 +994,22 @@
         }
 
         // ========== SEZIONE OVERVIEW ==========
+        function resolveTradingValue(ecRows) {
+            // Priorità alla componente corrispondente a "U/P negoziazione" (stesso totale della tabella)
+            const upComp = state.components.find(c => /u\s*\/?\s*p\s*negoziazione|negoziazione/i.test(tr(c, c) + ' ' + c));
+            const upNegComp = state.components.find(c => /^upneg$/i.test(c));
+
+            if (upComp) {
+                const base = total(ecRows, upComp);
+                const neg = upNegComp && upNegComp !== upComp ? total(ecRows, upNegComp) : NaN;
+                return (Number.isFinite(base) || Number.isFinite(neg)) ? sum([base, neg]) : NaN;
+            }
+
+            const base = state.ecKeys.trading ? total(ecRows, state.ecKeys.trading) : NaN;
+            const neg = upNegComp && upNegComp !== state.ecKeys.trading ? total(ecRows, upNegComp) : NaN;
+            return (Number.isFinite(base) || Number.isFinite(neg)) ? sum([base, neg]) : NaN;
+        }
+
         function updateOverview() {
             const pfInc = included('pf', pfInstruments());
             const pfTotals = pfValues(pfInc.flatMap(i => i.rows));
@@ -1013,16 +1020,10 @@
             const vp = pfTotals.market;
             const cp = pfTotals.cost;
             const mp = pfTotals.gain;
+            const up = resolveTradingValue(ecRows);
 
-            const upKey = state.ecKeys.trading || state.components.find(c => /^up$|negoz|trading|realizz|utile|minus|plus/i.test(c + ' ' + tr(c, '')));
-            const upNegKey = state.components.find(c => /^upneg$/i.test(c));
-
-            const upBase = upKey ? total(ecRows, upKey) : NaN;
-            const upNeg = upNegKey ? total(ecRows, upNegKey) : NaN;
-            const hasUp = Number.isFinite(upBase) || Number.isFinite(upNeg);
-            const up = hasUp ? sum([upBase, upNeg]) : NaN;
-
-            const reKey = state.ecKeys.income || state.components.find(c => /rendit|cedol|dividend|interess|coupon|income/i.test(c + ' ' + tr(c, '')));
+            const reComp = state.components.find(c => /rendit|cedol|dividend|interess|coupon|income/i.test(tr(c, c) + ' ' + c));
+            const reKey = reComp || state.ecKeys.income;
             const re = reKey ? total(ecRows, reKey) : NaN;
 
             const hasAny = Number.isFinite(mp) || Number.isFinite(up) || Number.isFinite(re);
@@ -1061,7 +1062,6 @@
             state.charts[id] = new Chart($(id), config);
         }
 
-        // Volume delle barre orizzontali: faccia superiore e testata destra
         const DEPTH_X = 11, DEPTH_Y = 8;
         const bar3D = {
             id: 'bar3D',
@@ -1535,7 +1535,6 @@
             window.open(`${page}?${params}`, '_blank');
         }
 
-        // ========== INIZIALIZZAZIONE ==========
         function fillSelectors() {
             const inData = [...new Set(Object.values(state.classification).flatMap(c => Object.keys(c)))]
                 .filter(k => !/^id_|description/i.test(k));
