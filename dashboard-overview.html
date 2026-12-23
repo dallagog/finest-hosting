@@ -4,7 +4,7 @@
 <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Overview 0.1</title>
+    <title>Overview 0.2</title>
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
     <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
     <link rel="icon" type="image/png" href="images/icon-finest.png">
@@ -425,6 +425,8 @@
             font-size: 12px;
             min-width: 260px;
             max-width: 520px;
+            max-height: 360px;
+            overflow-y: auto;
             flex: 1;
         }
 
@@ -751,7 +753,6 @@
         const NOT_AMOUNT = /^id_|ticker|quantit|qta|%|per@|price|prezzo|cambio|rate|currency|divisa|date|data|^anno$|year/i;
 
         const PALETTE = ['#2a78d6', '#1baf7a', '#eda100', '#008300', '#4a3aa7', '#e34948', '#e87ba4', '#eb6834'];
-        const OTHER_COLOR = '#a5a5a0';
         const POS_COLOR = '#2a78d6', NEG_COLOR = '#e34948';
 
         const cred = {
@@ -995,7 +996,6 @@
 
         // ========== SEZIONE OVERVIEW ==========
         function resolveTradingValue(ecRows) {
-            // Priorità alla componente corrispondente a "U/P negoziazione" (stesso totale della tabella)
             const upComp = state.components.find(c => /u\s*\/?\s*p\s*negoziazione|negoziazione/i.test(tr(c, c) + ' ' + c));
             const upNegComp = state.components.find(c => /^upneg$/i.test(c));
 
@@ -1236,6 +1236,23 @@
         }
 
         // ========== TORTA 3D ==========
+        function hslToHex(h, s, l) {
+            s /= 100;
+            l /= 100;
+            const k = n => (n + h / 30) % 12;
+            const a = s * Math.min(l, 1 - l);
+            const f = n => l - a * Math.max(-1, Math.min(k(n) - 3, Math.min(9 - k(n), 1)));
+            return '#' + [f(0), f(8), f(4)]
+                .map(x => Math.round(x * 255).toString(16).padStart(2, '0'))
+                .join('');
+        }
+
+        function sliceColor(index) {
+            if (index < PALETTE.length) return PALETTE[index];
+            const hue = ((index - PALETTE.length) * 137.508 + 200) % 360;
+            return hslToHex(hue, 62, 50);
+        }
+
         function buildRings(items, group) {
             const collect = direction => {
                 const sums = new Map();
@@ -1249,15 +1266,19 @@
             const desc = map => [...map].sort((a, b) => b[1] - a[1]);
 
             const labels = [...new Set(sides.flatMap(side => desc(side).map(e => e[0])))];
-            const kept = labels.length > PALETTE.length ? labels.slice(0, PALETTE.length - 1) : labels;
+            const colorMap = new Map(labels.map((label, i) => [label, sliceColor(i)]));
 
             return sides.map((side, index) => {
-                const slices = desc(side).filter(e => kept.includes(e[0]))
-                    .map(([label, value]) => ({ label, value, color: PALETTE[kept.indexOf(label)] }));
-                const rest = desc(side).filter(e => !kept.includes(e[0]));
-                if (rest.length) slices.push({ label: `Altri (${rest.length})`, value: sum(rest.map(e => e[1])), color: OTHER_COLOR, other: true });
+                const slices = desc(side).map(([label, value]) => ({
+                    label,
+                    value,
+                    color: colorMap.get(label)
+                }));
                 const base = sum(slices.map(x => x.value));
-                slices.forEach(x => { x.share = x.value / base * 100; x.signed = index ? -x.value : x.value; });
+                slices.forEach(x => {
+                    x.share = base ? (x.value / base * 100) : 0;
+                    x.signed = index ? -x.value : x.value;
+                });
                 return { negative: index === 1, slices, total: index ? -base : base };
             });
         }
@@ -1331,7 +1352,7 @@
                     tip.hidden = false;
                 });
                 face.addEventListener('mouseleave', () => tip.hidden = true);
-                if (!x.slice.other) face.addEventListener('click', () => onSlice(x.slice.label));
+                face.addEventListener('click', () => onSlice(x.slice.label));
                 root.append(face, svg('path', { d, fill: 'url(#pieLight)', 'pointer-events': 'none' }));
             });
 
