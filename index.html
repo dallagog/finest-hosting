@@ -8,7 +8,7 @@
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
   <link rel="icon" type="image/png" href="images/icon-finest.png">
   <style>
-    @import url('https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,300;0,400;0,600;0,700;1,400&display=swap');
+    @import url('https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,300;0,400;0,600;0,700;1,400&family=Space+Grotesk:wght@600;700&display=swap');
 
     :root {
       --bg-color: #f5f5f0;
@@ -44,7 +44,38 @@
     .image-area {
       position: fixed;
       inset: 0;
+      padding: 36px calc(var(--sidebar-width) + 24px) 28px 24px;
       background: #000 url('images/background.png') center / cover no-repeat;
+      display: flex;
+      flex-direction: column;
+      justify-content: flex-start;
+      align-items: center;
+    }
+
+    .hero-title {
+      position: relative;
+      z-index: 6;
+      margin: 0;
+      padding: 10px 30px;
+      font-family: 'Space Grotesk', system-ui, -apple-system, sans-serif;
+      font-size: clamp(2.8rem, 5.4vw, 5.1rem);
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.12em;
+      line-height: 1.05;
+      color: #ffffff;
+      text-align: center;
+      background: linear-gradient(180deg, rgba(0, 18, 28, 0.72), rgba(0, 8, 16, 0.45));
+      border: 1px solid rgba(0, 255, 255, 0.35);
+      border-radius: 6px;
+      box-shadow: 0 8px 32px rgba(0, 0, 0, 0.55);
+      text-shadow:
+        0 2px 18px rgba(0, 0, 0, 0.95),
+        0 0 22px rgba(0, 255, 255, 0.75),
+        0 0 44px rgba(0, 210, 255, 0.45);
+      pointer-events: none;
+      user-select: none;
+      flex-shrink: 0;
     }
 
     /* ========== SIDEBAR NERA A DESTRA ========== */
@@ -164,17 +195,6 @@
       display: block;
     }
 
-    .offline-text {
-      font-family: 'Cormorant Garamond', serif;
-      font-size: 5rem;
-      font-weight: bold;
-      color: #000;
-      text-transform: uppercase;
-      letter-spacing: 5px;
-      border-bottom: 3px solid #000;
-      padding-bottom: 20px;
-    }
-
     .maintenance-info {
       margin-top: 30px;
       display: none;
@@ -203,12 +223,6 @@
 
     .maintenance-info p:last-child {
       border-bottom: none;
-    }
-
-    .maintenance-info .label {
-      font-weight: bold;
-      font-style: italic;
-      color: #555;
     }
 
     .maintenance-info .value {
@@ -381,9 +395,13 @@
       }
 
       .image-area {
-        padding-right: 0 !important;
-        padding-bottom: 110px;
+        padding: 20px 16px 110px 16px !important;
         overflow-y: auto;
+      }
+
+      .hero-title {
+        padding: 8px 18px;
+        letter-spacing: 0.08em;
       }
     }
   </style>
@@ -391,8 +409,10 @@
 
 <body>
 
-  <!-- Immagine di sfondo a tutta pagina -->
-  <div class="image-area" id="image-area"></div>
+  <!-- Immagine di sfondo a tutta pagina + scritta in alto -->
+  <div class="image-area" id="image-area">
+    <h1 class="hero-title" id="hero-title">Financial Estimates</h1>
+  </div>
 
   <!-- Opzioni a destra, sopra l'immagine -->
   <div class="sidebar">
@@ -423,13 +443,10 @@
   <div class="toasts" id="toasts" aria-live="polite"></div>
 
   <script>
-    console.log("=== FinEst Index v0.21 alfa ===");
-    console.log("📅 " + new Date().toISOString());
-
     let language = 'en_UK';
     let translations = {};
+    let heroTitleInitialized = false;
 
-    // ===== Messaggi info/warning/errore: titolo + motivo (web.msg.*) =====
     const MSG_FALLBACK = { "web.msg.type.info": "INFORMATION", "web.msg.type.warning": "WARNING", "web.msg.type.error": "ERROR", "web.msg.type.success": "SUCCESS", "web.msg.technical": "Technical detail", "web.msg.http.status": "Server response: HTTP {status}", "web.msg.login.success": "Signed in", "web.msg.login.success.detail": "Welcome, {user}. Opening the dashboard...", "web.msg.login.failed": "Sign-in failed", "web.msg.login.failed.detail": "Wrong username or password. Check your credentials.", "web.msg.login.locked": "Account locked", "web.msg.login.locked.detail": "This account is locked. Contact the administrator to unlock it.", "web.msg.login.notfound": "User not found", "web.msg.login.notfound.detail": "No user has this name. Check the username or sign up.", "web.msg.login.disabled": "Sign-in suspended", "web.msg.login.disabled.detail": "Sign-in is temporarily disabled: the system is under maintenance.", "web.msg.fields.required": "Required fields missing", "web.msg.fields.required.detail": "Fill in all required fields to continue.", "web.msg.fields.missing": "Missing fields: {fields}.", "web.msg.connection.error": "Connection error", "web.msg.connection.error.detail": "Cannot reach the server. Check your network connection.", "web.msg.server.offline": "Server offline", "web.msg.server.offline.detail": "The service servers are not responding or are temporarily unreachable.", "web.msg.service.degraded": "Partial service", "web.msg.service.degraded.detail": "One or more backend services failed the health check.", "web.msg.service.list": "Services with problems: {services}.", "web.msg.server.error": "Server error", "web.msg.server.error.detail": "The server returned an internal error. Try again shortly; if it persists contact support.", "web.msg.request.invalid": "Invalid data", "web.msg.request.invalid.detail": "The server rejected the submitted data. Check the values and try again.", "web.msg.registration.success": "Registration complete", "web.msg.registration.success.detail": "The account was created. You can now sign in.", "web.msg.registration.failed": "Registration failed", "web.msg.registration.failed.detail": "The account could not be created. Try again with valid data.", "web.msg.registration.exists": "User already registered", "web.msg.registration.exists.detail": "This username is already taken. Choose another or sign in.", "web.msg.profile.saved": "Profile updated", "web.msg.profile.saved.detail": "Your profile information was saved.", "web.msg.profile.error": "Profile update failed", "web.msg.profile.error.detail": "An error occurred while updating the profile data.", "web.msg.profile.incomplete": "Profile incomplete", "web.msg.profile.incomplete.detail": "Complete the missing profile information to continue.", "web.msg.maintenance": "System under maintenance", "web.msg.maintenance.detail": "The service is temporarily suspended for maintenance.", "web.msg.lang.manifest.failed": "Language list unavailable", "web.msg.lang.manifest.failed.detail": "Cannot load lang/manifest.json: the language selector may be empty.", "web.msg.lang.file.failed": "Language files not loaded", "web.msg.lang.file.failed.detail": "These language files are missing or invalid: {langs}.", "web.msg.translations.failed": "Translations not loaded", "web.msg.translations.failed.detail": "Cannot load language file {lang}: default texts are shown.", "web.msg.currencies.failed": "Currencies unavailable", "web.msg.currencies.failed.detail": "Cannot load the currency list: the profile selector will be empty.", "web.msg.timezones.failed": "Time zones unavailable", "web.msg.timezones.failed.detail": "Cannot load the time zone list: the profile selector will be empty.", "web.msg.field.username": "Username", "web.msg.field.password": "Password", "web.msg.field.email": "Email address", "web.msg.field.language": "Language", "web.msg.field.timezone": "Time zone", "web.msg.field.currency": "Currency" };
     const issues = [], langFails = [];
     const later = (...a) => issues.push(a);
@@ -437,7 +454,6 @@
     function t(key, p) {
       return (has(key) || key).replace(/\{(\w+)\}/g, (m, k) => (p && p[k] !== undefined ? p[k] : m));
     }
-    // type: info | success | warning | error;  key: web.msg.<nome> (+ .detail);  o: {params, extra, technical}
     function notify(type, key, o = {}) {
       const box = document.getElementById('toasts');
       box.querySelector(`[data-k="${key}"]`)?.remove();
@@ -461,7 +477,6 @@
       while (box.children.length > 4) box.firstChild.remove();
       const ms = { success: 6000, info: 8000, warning: 12000 }[type];
       if (ms) setTimeout(() => el.remove(), ms);
-      console.log(`💬 [${type}] ${key}`, o.technical || '');
     }
     function flushIssues() {
       if (langFails.length) notify('warning', 'web.msg.lang.file.failed', { params: { langs: langFails.splice(0).join(', ') } });
@@ -470,80 +485,48 @@
     let availableLanguages = [];
     let maintenanceManifestGlobal = null;
 
-    console.log("🌍 Default language:", language);
-
-    // Load language manifest
     async function loadLanguageManifest() {
-      console.log("📋 Loading language manifest...");
       try {
         const response = await fetch('lang/manifest.json');
         if (!response.ok) {
-          console.warn("⚠️ Cannot load manifest.json, status:", response.status);
           later('warning', 'web.msg.lang.manifest.failed', { technical: t('web.msg.http.status', { status: response.status }) });
           return [];
         }
         const manifest = await response.json();
-        console.log("✅ Manifest loaded, languages:", manifest.languages || []);
         return manifest.languages || [];
       } catch (error) {
-        console.error("❌ Error loading manifest:", error);
         later('warning', 'web.msg.lang.manifest.failed', { technical: error.message });
         return [];
       }
     }
 
-    // Load language file
     async function loadLanguageFile(langCode) {
-      console.log("📚 Loading language file:", langCode);
       try {
         const response = await fetch(`lang/${langCode}.json`);
-        if (!response.ok) {
-          console.warn("⚠️ Language file not found:", langCode, "status:", response.status);
-          return null;
-        }
+        if (!response.ok) return null;
         const data = await response.json();
         if (data['int.language.code'] && data['int.language.description'] && data['img.language.flag']) {
-          console.log("✅ Language file loaded:", langCode);
-          return {
-            code: data['int.language.code'],
-            description: data['int.language.description'],
-            flag: data['img.language.flag']
-          };
+          return { code: data['int.language.code'], description: data['int.language.description'], flag: data['img.language.flag'] };
         }
-        console.warn("⚠️ Invalid language file structure:", langCode);
         return null;
       } catch (error) {
-        console.error("❌ Error loading language file:", langCode, error);
         return null;
       }
     }
 
-    // Initialize languages
     async function initializeLanguages() {
-      console.log("🌍 Initializing languages...");
       const langCodes = await loadLanguageManifest();
-      console.log("📋 Found", langCodes.length, "languages in manifest");
-
       for (const langCode of langCodes) {
         const langData = await loadLanguageFile(langCode);
-        if (langData) {
-          availableLanguages.push(langData);
-          console.log("✅ Language added:", langData.code, langData.description);
-        } else {
-          langFails.push(langCode);
-        }
+        if (langData) availableLanguages.push(langData);
+        else langFails.push(langCode);
       }
-
-      console.log("✅ Languages initialized, total:", availableLanguages.length);
     }
 
-    // Update language combo
     function updateLanguageCombo() {
-      console.log("🔄 Updating language combo, available:", availableLanguages.length);
       const combo = document.getElementById('languageCombo');
       combo.innerHTML = '';
       if (availableLanguages.length === 0) {
-        console.warn("⚠️ No languages available to populate combo");
         combo.innerHTML = '<option value="">No languages</option>';
         return;
       }
@@ -551,119 +534,78 @@
         const option = document.createElement('option');
         option.value = lang.code;
         option.textContent = `${lang.flag} ${lang.description}`;
-        if (lang.code === language) {
-          option.selected = true;
-          console.log("🎯 Selected language:", lang.code);
-        }
+        if (lang.code === language) option.selected = true;
         combo.appendChild(option);
       });
-      console.log("✅ Language combo updated, current language:", language);
     }
 
-    // Load translations
     async function loadTranslations(lang) {
-      console.log("📚 Loading translations for:", lang);
       try {
         const response = await fetch(`lang/${lang}.json`);
-        if (!response.ok) {
-          console.warn("⚠️ Translation file not found:", lang, "status:", response.status);
-          throw new Error('Translation file not found');
-        }
+        if (!response.ok) throw new Error('Translation file not found');
         translations = await response.json();
-        console.log("✅ Translations loaded for:", lang, "keys:", Object.keys(translations).length);
       } catch (error) {
-        console.error('❌ Error loading translations:', error);
         notify('warning', 'web.msg.translations.failed', { params: { lang }, technical: error.message });
       }
     }
 
-    // Get translation
     function getTranslation(key) {
-      const result = translations[key] || key;
-      if (!translations[key]) {
-        console.debug("🔍 Translation missing for key:", key);
-      }
-      return result;
+      return translations[key] || key;
     }
 
-    // Update page translations
+    function syncHeroTitleOnce() {
+      if (heroTitleInitialized) return;
+      const heroTitle = document.getElementById('hero-title');
+      if (!heroTitle) return;
+      const finText = translations['int.logo.financial'] || 'Financial';
+      const estText = translations['int.logo.estimates'] || 'Estimates';
+      heroTitle.textContent = `${finText} ${estText}`.trim() || 'Financial Estimates';
+      heroTitleInitialized = true;
+    }
+
     function updatePageTranslations() {
-      console.log("🔄 Updating page translations for language:", language);
       const signinText = document.getElementById('signin-text');
-      if (signinText) {
-        const text = getTranslation('int.signin');
-        signinText.textContent = text;
-        console.log("   signin-text:", text);
-      }
+      if (signinText) signinText.textContent = getTranslation('int.signin');
 
       const signinBtn = document.getElementById('signin-btn');
-      if (signinBtn) {
-        const text = getTranslation('int.signin');
-        signinBtn.title = text;
-      }
+      if (signinBtn) signinBtn.title = getTranslation('int.signin');
 
       if (maintenanceManifestGlobal) {
-        console.log("🔄 Re-rendering maintenance info on language change");
         renderMaintenanceInfo(maintenanceManifestGlobal);
       }
-
-      console.log("✅ Page translations updated");
     }
 
-    // Change language
     async function changeLanguage(langCode) {
-      console.log("🌍 Changing language from", language, "to", langCode);
       language = langCode;
       localStorage.setItem('selectedLanguage', langCode);
       await loadTranslations(langCode);
       updateLanguageCombo();
       updatePageTranslations();
-
-      if (maintenanceManifestGlobal) {
-        console.log("🔄 Re-rendering maintenance info after language change");
-        renderMaintenanceInfo(maintenanceManifestGlobal);
-      }
-      console.log("✅ Language changed to:", langCode);
     }
 
-    // Language combo event listener
     document.getElementById('languageCombo').addEventListener('change', async (e) => {
       const selectedLang = e.target.value;
-      console.log("🔍 Language selector changed to:", selectedLang);
-      if (selectedLang) {
-        await changeLanguage(selectedLang);
-      }
+      if (selectedLang) await changeLanguage(selectedLang);
     });
 
-    // Go to login page
     function goToLogin() {
-      console.log("🔐 Navigating to login page");
       window.location.href = 'login.html';
     }
 
-    // Check maintenance status
     async function checkMaintenanceStatus() {
-      console.log("🔍 Checking maintenance status...");
       try {
         const response = await fetch('status/manifest.json', { cache: "no-cache" });
-        if (!response.ok) {
-          console.log("ℹ️ Maintenance manifest not found, status:", response.status);
-          return null;
-        }
-
+        if (!response.ok) return null;
         const manifest = await response.json();
-        console.log("✅ Maintenance manifest loaded:", manifest);
 
         const signinBtn = document.getElementById('signin-btn');
         if (signinBtn) {
           if (manifest['status.stop'] === "True") {
-            console.log("🚫 Login disabled (status.stop = True)");
             notify('warning', 'web.msg.login.disabled');
             signinBtn.style.pointerEvents = 'none';
             signinBtn.style.opacity = '0.5';
             signinBtn.onclick = null;
           } else {
-            console.log("✅ Login enabled (status.stop != True)");
             signinBtn.style.pointerEvents = 'auto';
             signinBtn.style.opacity = '1';
             signinBtn.onclick = goToLogin;
@@ -672,38 +614,20 @@
 
         const showStatus = manifest['show.status'] || manifest.show;
         const showVersion = manifest['show.version'];
-        console.log("📊 show.status:", showStatus, "show.version:", showVersion);
-
-        if (showStatus === "True" || showVersion === "True") {
-          console.log("📋 Maintenance info will be displayed");
-          return manifest;
-        }
-      } catch (error) {
-        console.error("❌ Error checking maintenance status:", error);
-      }
-      console.log("ℹ️ No maintenance info to display");
+        if (showStatus === "True" || showVersion === "True") return manifest;
+      } catch (error) { }
       return null;
     }
 
-    // Render maintenance overlay
     function renderMaintenanceInfo(manifest) {
-      console.log("🖥️ Rendering maintenance info...");
       const offlineContainer = document.getElementById('offline-container');
       const offlineImg = offlineContainer.querySelector('img');
       const infoContainer = document.getElementById('maintenance-info');
-
       const showStatus = manifest['show.status'] || manifest.show;
-      console.log("📊 show.status:", showStatus);
 
       if (showStatus === "True") {
-        if (manifest.status) {
-          const imgPath = "status/images/" + manifest.status + ".svg";
-          offlineImg.src = imgPath;
-          console.log("🖼️ Status image set to:", imgPath);
-        } else if (manifest.image) {
-          offlineImg.src = "status/" + manifest.image;
-          console.log("🖼️ Fallback image set to:", "status/" + manifest.image);
-        }
+        if (manifest.status) offlineImg.src = "status/images/" + manifest.status + ".svg";
+        else if (manifest.image) offlineImg.src = "status/" + manifest.image;
         offlineImg.style.display = 'block';
         offlineContainer.style.pointerEvents = 'auto';
         offlineContainer.style.background = 'rgba(0, 0, 0, 0.85)';
@@ -714,17 +638,11 @@
       }
 
       offlineContainer.style.display = 'flex';
-
       let infoHTML = '';
 
       if (manifest['int.status.message'] === "True") {
         const message = getTranslation('int.status.message');
-        infoHTML += `
-          <p style="justify-content: center; margin-bottom: 15px;">
-            <span class="value" style="color: #00ffff; font-size: 1.2rem; text-align: center;">${message}</span>
-          </p>
-        `;
-        console.log("📝 Status message displayed:", message);
+        infoHTML += `<p style="justify-content: center; margin-bottom: 15px;"><span class="value" style="color: #00ffff; font-size: 1.2rem; text-align: center;">${message}</span></p>`;
       }
 
       if (manifest['show.version'] === "True") {
@@ -735,27 +653,17 @@
           const author = getTranslation('int.author') + ' ' + manifest['int.author'];
           tronFooter.innerHTML = `${version} | ${dateVersion} | ${author}`;
           tronFooter.style.display = 'block';
-          console.log("📄 Footer displayed:", version, dateVersion, author);
-        }
-      } else {
-        const tronFooter = document.getElementById('tron-footer');
-        if (tronFooter) {
-          tronFooter.style.display = 'none';
-          console.log("📄 Footer hidden");
         }
       }
 
       if (infoHTML) {
         infoContainer.style.display = 'flex';
         infoContainer.innerHTML = infoHTML;
-        console.log("📝 Info container displayed with content");
       } else {
         infoContainer.style.display = 'none';
-        console.log("📝 Info container hidden (no content)");
       }
     }
 
-    // Health check: ogni servizio viene verificato e il motivo del guasto viene mostrato
     async function probe(name, base) {
       try {
         const r = await fetch(`${base}/health`, { cache: "no-cache" });
@@ -766,12 +674,11 @@
     }
 
     async function checkHealth() {
-      console.log("🏥 Performing health check...");
       const fails = (await Promise.all([
         probe('user-tunnel', "https://user-tunnel.fe-web.eu"),
         probe('new-user-tunnel', "https://new-user-tunnel.fe-web.eu")
       ])).filter(Boolean);
-      if (!fails.length) { console.log("✅ Services healthy"); return; }
+      if (!fails.length) return;
       document.getElementById('offline-container').style.display = 'flex';
       const all = fails.length === 2;
       notify(all ? 'error' : 'warning', all ? 'web.msg.server.offline' : 'web.msg.service.degraded', {
@@ -780,68 +687,27 @@
       });
     }
 
-    // Initialize
     async function init() {
-      console.log("🚀 Initializing application...");
-      console.log("📅 " + new Date().toISOString());
-
       const savedLang = localStorage.getItem('selectedLanguage');
-      if (savedLang) {
-        language = savedLang;
-        console.log("🌍 Using saved language:", language);
-      } else {
-        console.log("🌍 No saved language, using default:", language);
-      }
-
-      console.log("📚 Loading languages and translations...");
+      if (savedLang) language = savedLang;
       await initializeLanguages();
       await loadTranslations(language);
+      syncHeroTitleOnce();
       updateLanguageCombo();
       updatePageTranslations();
-
       flushIssues();
-      console.log("🔍 Checking maintenance status...");
+
       const maintenanceManifest = await checkMaintenanceStatus();
       if (maintenanceManifest && (maintenanceManifest['show.status'] || maintenanceManifest.show) === "True") {
         notify('warning', 'web.msg.maintenance', { extra: maintenanceManifest['int.status.message'] === "True" ? t('int.status.message') : '' });
       }
-
       if (maintenanceManifest) {
         maintenanceManifestGlobal = maintenanceManifest;
-        console.log("📋 Maintenance mode active, rendering maintenance info");
         renderMaintenanceInfo(maintenanceManifest);
       } else {
-        console.log("ℹ️ No maintenance mode, performing health check...");
         await checkHealth();
       }
-
-      console.log("✅ Application initialized successfully");
     }
-
-    // Console timestamp override
-    const originalLog = console.log;
-    console.log = function () {
-      const timestamp = new Date().toISOString().replace('T', ' ').substring(0, 19);
-      originalLog.apply(console, [`[${timestamp}]`, ...arguments]);
-    };
-
-    const originalWarn = console.warn;
-    console.warn = function () {
-      const timestamp = new Date().toISOString().replace('T', ' ').substring(0, 19);
-      originalWarn.apply(console, [`[${timestamp}] ⚠️`, ...arguments]);
-    };
-
-    const originalError = console.error;
-    console.error = function () {
-      const timestamp = new Date().toISOString().replace('T', ' ').substring(0, 19);
-      originalError.apply(console, [`[${timestamp}] ❌`, ...arguments]);
-    };
-
-    const originalDebug = console.debug;
-    console.debug = function () {
-      const timestamp = new Date().toISOString().replace('T', ' ').substring(0, 19);
-      originalDebug.apply(console, [`[${timestamp}] 🔍`, ...arguments]);
-    };
 
     init();
   </script>
