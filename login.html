@@ -4,7 +4,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Login 0.7</title>
+  <title>Login 0.1</title>
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
   <link rel="icon" type="image/png" href="images/icon-finest.png">
   <style>
@@ -19,7 +19,6 @@
       --border-color: #000;
       --error-color: #d32f2f;
       --sidebar-width: 260px;
-      --login-offset-x: 140px;
     }
 
     html,
@@ -36,16 +35,38 @@
       overflow: hidden;
     }
 
-    /* ========== SFONDO A TUTTA PAGINA + login centrato ========== */
+    /* ========== SFONDO A TUTTA PAGINA + TITOLO IN ALTO + LOGIN CENTRATO ========== */
     .image-area {
       position: fixed;
       inset: 0;
-      padding-right: var(--sidebar-width);
+      padding: 28px calc(var(--sidebar-width) + 24px) 28px 24px;
       background: #000 url('images/background.png') center / cover no-repeat;
       overflow: hidden;
       display: flex;
+      flex-direction: column;
       justify-content: center;
       align-items: center;
+      gap: 28px;
+      box-sizing: border-box;
+    }
+
+    .hero-title {
+      position: relative;
+      z-index: 6;
+      margin: 0;
+      padding: 8px 24px;
+      font-family: 'Cormorant Garamond', 'Times New Roman', serif;
+      font-size: clamp(2.1rem, 4vw, 3.6rem);
+      font-weight: 700;
+      letter-spacing: 2.5px;
+      color: #e6ffff;
+      text-align: center;
+      text-shadow:
+        0 2px 14px rgba(0, 0, 0, 0.85),
+        0 0 24px rgba(0, 255, 255, 0.45);
+      pointer-events: none;
+      user-select: none;
+      flex-shrink: 0;
     }
 
     /* ========== SIDEBAR NERA A DESTRA ========== */
@@ -67,6 +88,7 @@
       box-shadow: -2px 0 15px rgba(0, 0, 0, 0.6);
       border-left: 1px solid rgba(0, 255, 255, 0.15);
       overflow-y: auto;
+      box-sizing: border-box;
     }
 
     .sidebar-item {
@@ -143,7 +165,7 @@
       color: #00ffff;
     }
 
-    /* ========== LOGIN CONTAINER (LAYOUT ORIZZONTALE) ========== */
+    /* ========== LOGIN CONTAINER (LAYOUT ORIZZONTALE CENTRATO) ========== */
     .container {
       background: var(--paper-bg);
       backdrop-filter: blur(10px);
@@ -153,12 +175,13 @@
       box-shadow: 0 4px 20px rgba(0, 0, 0, 0.4);
       border-radius: 2px;
       width: 820px;
-      max-width: calc(92% - var(--login-offset-x));
+      max-width: 94%;
       text-align: center;
       position: relative;
       z-index: 5;
       box-sizing: border-box;
-      transform: translateX(var(--login-offset-x));
+      transform: none;
+      flex-shrink: 0;
     }
 
     .container.profile-mode {
@@ -197,7 +220,7 @@
       margin-bottom: 0;
     }
 
-    /* 3D Rotating Cube - Wireframe Style con spazio di sicurezza per la rotazione */
+    /* 3D Rotating Cube - Wireframe Style */
     .cube-scene {
       width: 68px;
       height: 68px;
@@ -515,9 +538,16 @@
 
     /* ========== MOBILE: opzioni in barra inferiore + login verticale ========== */
     @media (max-width: 720px) {
+      .image-area {
+        padding: 20px 16px 120px 16px !important;
+        justify-content: flex-start;
+        gap: 18px;
+        overflow-y: auto;
+      }
+
       .container {
-        width: 92%;
-        max-width: 92%;
+        width: 94%;
+        max-width: 94%;
         padding: 32px 24px 24px;
         transform: none;
       }
@@ -576,27 +606,19 @@
       .sidebar-item {
         width: auto;
       }
-
-      .tron-footer {
-        bottom: 110px;
-      }
-
-      .image-area {
-        padding-right: 0 !important;
-        padding-bottom: 110px;
-        overflow-y: auto;
-      }
     }
   </style>
 </head>
 
 <body>
 
-  <!-- Immagine di sfondo a tutta pagina + login centrato -->
+  <!-- Immagine di sfondo a tutta pagina + scritta in alto + login centrato -->
   <div class="image-area">
+    <h1 class="hero-title" id="hero-title">Financial Estimates</h1>
+
     <div class="container" id="app-container" style="display: none;">
       <div class="login-body">
-        <!-- Sinistra: Logo (cubo distanziato sopra la linea e la scritta) -->
+        <!-- Sinistra: Logo -->
         <div class="login-left">
           <div class="logo-header">
             <div class="cube-scene">
@@ -663,7 +685,7 @@
   <div class="toasts" id="toasts" aria-live="polite"></div>
 
   <script>
-    console.log("=== FinEst Login v0.31 ===");
+    console.log("=== FinEst Login v0.32 ===");
     console.log("📅 " + new Date().toISOString());
 
     const apiBaseNew = "https://new-user-tunnel.fe-web.eu";
@@ -672,7 +694,6 @@
     let language = 'en_UK';
     let translations = {};
 
-    // ===== Messaggi info/warning/errore: titolo + motivo (web.msg.*) =====
     const MSG_FALLBACK = { "web.msg.type.info": "INFORMATION", "web.msg.type.warning": "WARNING", "web.msg.type.error": "ERROR", "web.msg.type.success": "SUCCESS", "web.msg.technical": "Technical detail", "web.msg.http.status": "Server response: HTTP {status}", "web.msg.login.success": "Signed in", "web.msg.login.success.detail": "Welcome, {user}. Opening the dashboard...", "web.msg.login.failed": "Sign-in failed", "web.msg.login.failed.detail": "Wrong username or password. Check your credentials.", "web.msg.login.locked": "Account locked", "web.msg.login.locked.detail": "This account is locked. Contact the administrator to unlock it.", "web.msg.login.notfound": "User not found", "web.msg.login.notfound.detail": "No user has this name. Check the username or sign up.", "web.msg.login.disabled": "Sign-in suspended", "web.msg.login.disabled.detail": "Sign-in is temporarily disabled: the system is under maintenance.", "web.msg.fields.required": "Required fields missing", "web.msg.fields.required.detail": "Fill in all required fields to continue.", "web.msg.fields.missing": "Missing fields: {fields}.", "web.msg.connection.error": "Connection error", "web.msg.connection.error.detail": "Cannot reach the server. Check your network connection.", "web.msg.server.offline": "Server offline", "web.msg.server.offline.detail": "The service servers are not responding or are temporarily unreachable.", "web.msg.service.degraded": "Partial service", "web.msg.service.degraded.detail": "One or more backend services failed the health check.", "web.msg.service.list": "Services with problems: {services}.", "web.msg.server.error": "Server error", "web.msg.server.error.detail": "The server returned an internal error. Try again shortly; if it persists contact support.", "web.msg.request.invalid": "Invalid data", "web.msg.request.invalid.detail": "The server rejected the submitted data. Check the values and try again.", "web.msg.registration.success": "Registration complete", "web.msg.registration.success.detail": "The account was created. You can now sign in.", "web.msg.registration.failed": "Registration failed", "web.msg.registration.failed.detail": "The account could not be created. Try again with valid data.", "web.msg.registration.exists": "User already registered", "web.msg.registration.exists.detail": "This username is already taken. Choose another or sign in.", "web.msg.profile.saved": "Profile updated", "web.msg.profile.saved.detail": "Your profile information was saved.", "web.msg.profile.error": "Profile update failed", "web.msg.profile.error.detail": "An error occurred while updating the profile data.", "web.msg.profile.incomplete": "Profile incomplete", "web.msg.profile.incomplete.detail": "Complete the missing profile information to continue.", "web.msg.maintenance": "System under maintenance", "web.msg.maintenance.detail": "The service is temporarily suspended for maintenance.", "web.msg.lang.manifest.failed": "Language list unavailable", "web.msg.lang.manifest.failed.detail": "Cannot load lang/manifest.json: the language selector may be empty.", "web.msg.lang.file.failed": "Language files not loaded", "web.msg.lang.file.failed.detail": "These language files are missing or invalid: {langs}.", "web.msg.translations.failed": "Translations not loaded", "web.msg.translations.failed.detail": "Cannot load language file {lang}: default texts are shown.", "web.msg.currencies.failed": "Currencies unavailable", "web.msg.currencies.failed.detail": "Cannot load the currency list: the profile selector will be empty.", "web.msg.timezones.failed": "Time zones unavailable", "web.msg.timezones.failed.detail": "Cannot load the time zone list: the profile selector will be empty.", "web.msg.field.username": "Username", "web.msg.field.password": "Password", "web.msg.field.email": "Email address", "web.msg.field.language": "Language", "web.msg.field.timezone": "Time zone", "web.msg.field.currency": "Currency" };
     const issues = [], langFails = [];
     const later = (...a) => issues.push(a);
@@ -680,7 +701,6 @@
     function t(key, p) {
       return (has(key) || key).replace(/\{(\w+)\}/g, (m, k) => (p && p[k] !== undefined ? p[k] : m));
     }
-    // type: info | success | warning | error;  key: web.msg.<nome> (+ .detail);  o: {params, extra, technical}
     function notify(type, key, o = {}) {
       const box = document.getElementById('toasts');
       box.querySelector(`[data-k="${key}"]`)?.remove();
@@ -704,7 +724,6 @@
       while (box.children.length > 4) box.firstChild.remove();
       const ms = { success: 6000, info: 8000, warning: 12000 }[type];
       if (ms) setTimeout(() => el.remove(), ms);
-      console.log(`💬 [${type}] ${key}`, o.technical || '');
     }
     function flushIssues() {
       if (langFails.length) notify('warning', 'web.msg.lang.file.failed', { params: { langs: langFails.splice(0).join(', ') } });
@@ -715,255 +734,148 @@
     let availableLanguages = [];
     let isLogin = true;
 
-    console.log("🌍 Default language:", language);
-    console.log("🔗 API endpoints:", { apiBaseUser, apiBaseNew });
-
-    // ========== CLOSE BUTTON ==========
     document.getElementById('closeButton').addEventListener('click', () => {
-      console.log("❌ Close button clicked -> index.html");
       window.location.href = "index.html";
     });
 
-    // ========== LANGUAGE SYSTEM ==========
     async function loadLanguageManifest() {
-      console.log("📋 Loading language manifest...");
       try {
         const response = await fetch('lang/manifest.json');
         if (!response.ok) {
-          console.warn("⚠️ Cannot load manifest.json, status:", response.status);
           later('warning', 'web.msg.lang.manifest.failed', { technical: t('web.msg.http.status', { status: response.status }) });
           return [];
         }
         const manifest = await response.json();
-        console.log("✅ Manifest loaded, languages:", manifest.languages || []);
         return manifest.languages || [];
       } catch (error) {
-        console.error("❌ Error loading manifest:", error);
         later('warning', 'web.msg.lang.manifest.failed', { technical: error.message });
         return [];
       }
     }
 
     async function loadLanguageFile(langCode) {
-      console.log("📚 Loading language file:", langCode);
       try {
         const response = await fetch(`lang/${langCode}.json`);
-        if (!response.ok) {
-          console.warn("⚠️ Language file not found:", langCode, "status:", response.status);
-          return null;
-        }
+        if (!response.ok) return null;
         const data = await response.json();
         if (data['int.language.code'] && data['int.language.description'] && data['img.language.flag']) {
-          console.log("✅ Language file loaded:", langCode);
-          return {
-            code: data['int.language.code'],
-            description: data['int.language.description'],
-            flag: data['img.language.flag']
-          };
-        } else {
-          console.warn("⚠️ Invalid structure in", langCode + ".json");
-          return null;
+          return { code: data['int.language.code'], description: data['int.language.description'], flag: data['img.language.flag'] };
         }
+        return null;
       } catch (error) {
-        console.error("❌ Error loading", langCode + ".json:", error);
         return null;
       }
     }
 
     async function initializeLanguages() {
-      console.log("🌍 Initializing languages...");
       const langCodes = await loadLanguageManifest();
-      console.log("📋 Found", langCodes.length, "languages in manifest");
-
       for (const langCode of langCodes) {
         const langData = await loadLanguageFile(langCode);
-        if (langData) {
-          availableLanguages.push(langData);
-          console.log("✅ Language added:", langData.code, langData.description);
-        } else {
-          langFails.push(langCode);
-        }
+        if (langData) availableLanguages.push(langData);
+        else langFails.push(langCode);
       }
-
-      console.log("✅ Languages initialized, total:", availableLanguages.length);
     }
 
     function updateLanguageCombo() {
-      console.log("🔄 Updating language combo, available:", availableLanguages.length);
       const combo = document.getElementById('languageCombo');
       combo.innerHTML = '';
-
       if (availableLanguages.length === 0) {
-        console.warn("⚠️ No languages available to populate combo");
         combo.innerHTML = '<option value="">No languages</option>';
         return;
       }
-
       availableLanguages.forEach(lang => {
         const option = document.createElement('option');
         option.value = lang.code;
         option.textContent = `${lang.flag} ${lang.description}`;
-        if (lang.code === language) {
-          option.selected = true;
-          console.log("🎯 Selected language:", lang.code);
-        }
+        if (lang.code === language) option.selected = true;
         combo.appendChild(option);
       });
-
-      console.log("✅ Language combo updated, current language:", language);
     }
 
     async function loadTranslations(lang) {
-      console.log("📚 Loading translations for:", lang);
       try {
         const response = await fetch(`lang/${lang}.json`);
-        if (!response.ok) {
-          console.warn("⚠️ Translation file not found:", lang, "status:", response.status);
-          throw new Error(`Translation file not found lang/${lang}.json`);
-        }
+        if (!response.ok) throw new Error(`Translation file not found lang/${lang}.json`);
         translations = await response.json();
-        console.log("✅ Translations loaded for", lang, "keys:", Object.keys(translations).length);
-
         await loadCurrencies(lang);
         await loadTimezones();
       } catch (error) {
-        console.error('❌ Error loading translations:', error);
         notify('warning', 'web.msg.translations.failed', { params: { lang }, technical: error.message });
       }
     }
 
     async function loadCurrencies(lang) {
-      console.log("💱 Loading currencies for:", lang);
       try {
         const response = await fetch(`currency/${lang}.json`);
-        if (!response.ok) {
-          console.warn("⚠️ Currency file not found:", lang, "status:", response.status);
-          throw new Error(`Currency file not found currency/${lang}.json`);
-        }
+        if (!response.ok) throw new Error(`Currency file not found currency/${lang}.json`);
         currencies = await response.json();
-        console.log("✅ Currencies loaded:", currencies.length);
       } catch (error) {
-        console.error('❌ Error loading currencies:', error);
         currencies = [];
       }
     }
 
     async function loadTimezones() {
-      console.log("🕐 Loading timezones...");
       try {
         const response = await fetch(`timezone/timezone.json`);
-        if (!response.ok) {
-          console.warn("⚠️ Timezone file not found, status:", response.status);
-          throw new Error("Timezone file not found");
-        }
+        if (!response.ok) throw new Error("Timezone file not found");
         timezones = await response.json();
-        console.log("✅ Timezones loaded:", timezones.length);
       } catch (error) {
-        console.error('❌ Error loading timezones:', error);
         timezones = [];
       }
     }
 
     function getTranslation(key) {
-      const result = translations[key] || key;
-      if (!translations[key]) {
-        console.debug("🔍 Translation missing for key:", key);
-      }
-      return result;
+      return translations[key] || key;
     }
 
     function updatePageTranslations() {
-      console.log("🔄 Updating page translations for language:", language);
-
       const closeText = document.getElementById('closeText');
-      if (closeText) {
-        const text = getTranslation('int.close');
-        closeText.textContent = text;
-        console.log("   closeText:", text);
-      }
+      if (closeText) closeText.textContent = getTranslation('int.close');
 
       const formTitle = document.getElementById('form-title');
-      if (formTitle) {
-        const text = isLogin ? getTranslation('int.login') : getTranslation('int.registration');
-        formTitle.textContent = text;
-        console.log("   form-title:", text, "(isLogin:", isLogin + ")");
-      }
+      if (formTitle) formTitle.textContent = isLogin ? getTranslation('int.login') : getTranslation('int.registration');
 
       const usernameInput = document.getElementById('username');
       const passwordInput = document.getElementById('password');
       if (usernameInput) {
-        const text = getTranslation('int.username');
-        usernameInput.placeholder = text;
+        usernameInput.placeholder = getTranslation('int.username');
         usernameInput.title = getTranslation('int.username.validation');
-        console.log("   username placeholder:", text);
       }
-      if (passwordInput) {
-        const text = getTranslation('int.password');
-        passwordInput.placeholder = text;
-        console.log("   password placeholder:", text);
-      }
+      if (passwordInput) passwordInput.placeholder = getTranslation('int.password');
 
       const submitBtn = document.getElementById('submit-btn');
-      if (submitBtn) {
-        const text = isLogin ? getTranslation('int.signin') : getTranslation('int.create.account');
-        submitBtn.textContent = text;
-        console.log("   submit-btn:", text, "(isLogin:", isLogin + ")");
-      }
+      if (submitBtn) submitBtn.textContent = isLogin ? getTranslation('int.signin') : getTranslation('int.create.account');
 
       const forgotPassword = document.getElementById('forgot-password');
       const switchForm = document.getElementById('switch-form');
-      if (forgotPassword) {
-        const text = getTranslation('int.forgot.password');
-        forgotPassword.textContent = text;
-        console.log("   forgot-password:", text);
-      }
-      if (switchForm) {
-        const text = isLogin ? getTranslation('int.no.account') : getTranslation('int.have.account');
-        switchForm.textContent = text;
-        console.log("   switch-form:", text, "(isLogin:", isLogin + ")");
-      }
+      if (forgotPassword) forgotPassword.textContent = getTranslation('int.forgot.password');
+      if (switchForm) switchForm.textContent = isLogin ? getTranslation('int.no.account') : getTranslation('int.have.account');
 
       const logoFinancial = document.getElementById('logo-financial');
       const logoEstimates = document.getElementById('logo-estimates');
-      if (logoFinancial) {
-        const text = getTranslation('int.logo.financial');
-        logoFinancial.textContent = text;
-        console.log("   logo-financial:", text);
-      }
-      if (logoEstimates) {
-        const text = getTranslation('int.logo.estimates');
-        logoEstimates.textContent = text;
-        console.log("   logo-estimates:", text);
-      }
+      const heroTitle = document.getElementById('hero-title');
+      const finText = logoFinancial ? getTranslation('int.logo.financial') : 'Financial';
+      const estText = logoEstimates ? getTranslation('int.logo.estimates') : 'Estimates';
+      if (logoFinancial) logoFinancial.textContent = finText;
+      if (logoEstimates) logoEstimates.textContent = estText;
+      if (heroTitle) heroTitle.textContent = `${finText} ${estText}`.trim() || 'Financial Estimates';
 
       const loadingOption = document.getElementById('loadingOption');
-      if (loadingOption) {
-        const text = getTranslation('int.loading');
-        loadingOption.textContent = text;
-        console.log("   loadingOption:", text);
-      }
-
-      console.log("✅ Page translations updated");
+      if (loadingOption) loadingOption.textContent = getTranslation('int.loading');
     }
 
     async function changeLanguage(langCode) {
-      console.log("🌍 Changing language from", language, "to", langCode);
       language = langCode;
       await loadTranslations(langCode);
       updateLanguageCombo();
       updatePageTranslations();
-      console.log("✅ Language changed successfully to", langCode);
     }
 
     document.getElementById('languageCombo').addEventListener('input', async (e) => {
       const selectedLang = e.target.value;
-      console.log("🔍 Language selector (input) changed to:", selectedLang);
-      if (selectedLang) {
-        await changeLanguage(selectedLang);
-      }
+      if (selectedLang) await changeLanguage(selectedLang);
     });
 
-    // ===== Errori HTTP -> messaggio con motivo =====
     const REASONS = {
       'int.wrong.credentials': 'login.failed', 'int.locked.user': 'login.locked',
       'int.user.notfound': 'login.notfound', 'int.user.alreadyregistered': 'registration.exists'
@@ -987,17 +899,13 @@
       notify('error', 'web.msg.' + k, { technical: httpTech(status, data) });
     }
 
-    // ========== LOGIN/REGISTRATION LOGIC ==========
     document.getElementById("switch-form").addEventListener("click", () => {
-      console.log("🔄 Switching form: isLogin =", isLogin, "->", !isLogin);
       isLogin = !isLogin;
       updatePageTranslations();
       document.getElementById("forgot-password").style.display = isLogin ? "block" : "none";
-      console.log("✅ Form switched, forgot-password visible:", isLogin);
     });
 
     async function checkHealth() {
-      console.log("🏥 Performing health check with no-cors mode...");
       const fails = [];
       for (const [name, base] of [['user-tunnel', apiBaseUser], ['new-user-tunnel', apiBaseNew]]) {
         try {
@@ -1008,11 +916,17 @@
       }
       document.getElementById("sidebar").style.display = "flex";
       if (!fails.length) {
-        console.log("✅ Services healthy");
         document.getElementById("app-container").style.display = "block";
         return;
       }
-      document.querySelector('.image-area').innerHTML = '<img src="status/images/off-line.svg" alt="Offline" class="offline">';
+      const appContainer = document.getElementById("app-container");
+      if (appContainer) appContainer.remove();
+      const offlineImg = document.createElement('img');
+      offlineImg.src = 'status/images/off-line.svg';
+      offlineImg.alt = 'Offline';
+      offlineImg.className = 'offline';
+      document.querySelector('.image-area').appendChild(offlineImg);
+
       const all = fails.length === 2;
       notify(all ? 'error' : 'warning', all ? 'web.msg.server.offline' : 'web.msg.service.degraded', {
         extra: t('web.msg.service.list', { services: fails.map(f => f.name).join(', ') }),
@@ -1021,13 +935,9 @@
     }
 
     document.getElementById('submit-btn').addEventListener("click", async () => {
-      console.log("🔐 Submit button clicked, isLogin:", isLogin);
       const username = document.getElementById("username").value.trim();
       const password = document.getElementById("password").value.trim();
-      console.log("👤 Username:", username);
-
       if (!username || !password) {
-        console.warn("⚠️ Empty fields detected");
         const miss = [!username && t('web.msg.field.username'), !password && t('web.msg.field.password')].filter(Boolean);
         notify('warning', 'web.msg.fields.required', { extra: t('web.msg.fields.missing', { fields: miss.join(', ') }) });
         return;
@@ -1035,8 +945,6 @@
 
       const apiUrl = isLogin ? `${apiBaseUser}/login` : `${apiBaseNew}/create`;
       const payload = { username, password, language };
-      console.log("📡 Sending request to:", apiUrl);
-      console.log("📦 Payload:", { username, language });
 
       try {
         const response = await fetch(apiUrl, {
@@ -1046,46 +954,29 @@
           headers: { "Content-Type": "application/json", "Accept": "application/json" },
           body: JSON.stringify(payload)
         });
-        console.log("📡 Response status:", response.status, response.statusText);
-
         const contentType = response.headers.get("content-type");
-        let data;
-        if (contentType && contentType.includes("application/json")) {
-          data = await response.json();
-          console.log("📦 Response data (JSON):", data);
-        } else {
-          data = await response.text();
-          console.log("📦 Response data (text):", data);
-        }
+        const data = contentType && contentType.includes("application/json") ? await response.json() : await response.text();
 
         if (response.ok) {
-          console.log("✅ Request successful");
           if (isLogin) {
-            console.log("🔐 Login successful for user:", username);
             notify('success', 'web.msg.login.success', { params: { user: username } });
             await loadTranslations(data.language || language);
             if (data.info && (!data.info.email || !data.info.language || !data.info.timezone || !data.info.currency)) {
-              console.log("⚠️ User profile incomplete, requesting missing info");
               requestMissingInfo(data.info, username, password);
             } else {
-              console.log("✅ User profile complete, opening dashboard");
               openDashboard(username, data.token, data.language, data.currency);
             }
           } else {
-            console.log("✅ Registration successful for user:", username);
             notify('success', 'web.msg.registration.success');
             isLogin = true;
             updatePageTranslations();
             document.getElementById("username").value = username;
             document.getElementById("password").value = "";
-            console.log("🔄 Switched to login mode after successful registration");
           }
         } else {
-          console.warn("⚠️ Request failed, status:", response.status);
           notifyHttpError(response.status, data);
         }
       } catch (err) {
-        console.error("❌ Connection error:", err);
         notify('error', 'web.msg.connection.error', { technical: err.message });
       }
     });
@@ -1093,20 +984,15 @@
     document.getElementById("forgot-password").addEventListener("click", () => {
       const username = document.getElementById("username").value.trim();
       const url = username ? `dashboard-settings-changepassword.html?email=${encodeURIComponent(username)}&mode=forgot` : 'dashboard-dataentry-changepassword.html?mode=forgot';
-      console.log("🔑 Forgot password clicked, username:", username || "(empty)");
-      console.log("🔗 Navigating to:", url);
       window.location.href = url;
     });
 
     function requestMissingInfo(info, username, password) {
-      console.log("📝 Requesting missing profile info for user:", username);
-      console.log("📋 Current info:", info);
       const miss = ['email', 'language', 'timezone', 'currency'].filter(k => !info[k]).map(k => t('web.msg.field.' + k));
       notify('info', 'web.msg.profile.incomplete', { extra: t('web.msg.fields.missing', { fields: miss.join(', ') }) });
       if (!currencies.length) notify('warning', 'web.msg.currencies.failed');
       if (!timezones.length) notify('warning', 'web.msg.timezones.failed');
       document.getElementById('sidebar').style.display = 'none';
-      console.log("🖥️ Sidebar hidden");
 
       const container = document.getElementById("app-container");
       container.classList.add('profile-mode');
@@ -1115,19 +1001,16 @@
       currencies.forEach(curr => {
         currencyOptions += `<option value="${curr.currency}">${curr['img.currency.flag']} ${curr.currency} - ${curr.description}</option>`;
       });
-      console.log("💱 Currency options:", currencies.length);
 
       let timezoneOptions = `<option value="">${getTranslation('int.select.timezone')}</option>`;
       timezones.forEach(tz => {
         timezoneOptions += `<option value="${tz.timezone}">${tz.timezone} (GMT${tz.offset_from_gmt}) - ${tz.reference_city}</option>`;
       });
-      console.log("🕐 Timezone options:", timezones.length);
 
       let languageOptions = `<option value="">${getTranslation('int.select.language')}</option>`;
       availableLanguages.forEach(lang => {
         languageOptions += `<option value="${lang.code}">${lang.flag} ${lang.description}</option>`;
       });
-      console.log("🌍 Language options:", availableLanguages.length);
 
       container.innerHTML = `
         <h2>${getTranslation('int.complete.profile')}</h2>
@@ -1149,18 +1032,14 @@
         </div>
         <button class="submit" id="save-info">${getTranslation('int.update')}</button>
       `;
-      console.log("🖥️ Profile completion form rendered");
 
       document.getElementById("save-info").addEventListener("click", async () => {
-        console.log("💾 Save profile info clicked");
         const email = document.getElementById("email").value.trim();
         const lang = document.getElementById("language").value.trim();
         const currency = document.getElementById("currency").value.trim();
         const tz = document.getElementById("timezone").value.trim();
-        console.log("📋 Info to save:", { email, language: lang, currency, timezone: tz });
 
         if (!email || !lang || !currency || !tz) {
-          console.warn("⚠️ Missing required fields:", { email, lang, currency, tz });
           const miss = [[email, 'email'], [lang, 'language'], [tz, 'timezone'], [currency, 'currency']]
             .filter(([v]) => !v).map(([, k]) => t('web.msg.field.' + k));
           notify('warning', 'web.msg.fields.required', { extra: t('web.msg.fields.missing', { fields: miss.join(', ') }) });
@@ -1168,98 +1047,44 @@
         }
 
         try {
-          console.log("📡 Sending update request to:", `${apiBaseUser}/update`);
           const response = await fetch(`${apiBaseUser}/update`, {
             method: "POST",
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify({ username, password, email, language: lang, currency, timezone: tz })
           });
-          console.log("📡 Response status:", response.status);
-
           const data = await response.json();
-          console.log("📦 Response data:", data);
 
           if (response.ok && data.status === "ok") {
-            console.log("✅ Profile info saved successfully");
             notify('success', 'web.msg.profile.saved');
             document.getElementById('sidebar').style.display = 'flex';
-            console.log("🔄 Redirecting to login page");
             setTimeout(() => { window.location.href = "login.html"; }, 1200);
           } else {
-            console.warn("⚠️ Update failed:", data);
             notify('error', response.status >= 500 ? 'web.msg.server.error' : 'web.msg.profile.error', { technical: httpTech(response.status, data) });
           }
         } catch (err) {
-          console.error("❌ Error saving profile:", err);
           notify('error', 'web.msg.connection.error', { technical: err.message });
         }
       });
     }
 
     function openDashboard(username, token, lang, currency) {
-      console.log("🚪 Opening dashboard for user:", username);
-      console.log("📋 Data:", { token: token ? "present" : "missing", language: lang, currency });
       localStorage.setItem("username", username);
       localStorage.setItem("token", token);
       localStorage.setItem("language", lang);
       if (currency) localStorage.setItem("currency", currency);
-      console.log("💾 Saved to localStorage");
-      console.log("🔗 Navigating to dashboard.html");
       setTimeout(() => { window.location.href = "dashboard.html"; }, 800);
     }
 
-    // ========== INITIALIZATION ==========
     async function init() {
-      console.log("🚀 Initializing application...");
-      console.log("📅 " + new Date().toISOString());
-
       const savedLanguage = localStorage.getItem('selectedLanguage');
-      if (savedLanguage) {
-        language = savedLanguage;
-        console.log("🌍 Using saved language from index.html:", language);
-      } else {
-        console.log("🌍 No saved language, using default:", language);
-      }
-
-      console.log("📚 Loading languages...");
+      if (savedLanguage) language = savedLanguage;
       await initializeLanguages();
-
-      console.log("📚 Loading translations...");
       await loadTranslations(language);
-
       updateLanguageCombo();
       updatePageTranslations();
-
       flushIssues();
       await checkHealth();
-
-      console.log("✅ Application initialized successfully");
     }
-
-    // Console timestamp override
-    const originalLog = console.log;
-    console.log = function () {
-      const timestamp = new Date().toISOString().replace('T', ' ').substring(0, 19);
-      originalLog.apply(console, [`[${timestamp}]`, ...arguments]);
-    };
-
-    const originalWarn = console.warn;
-    console.warn = function () {
-      const timestamp = new Date().toISOString().replace('T', ' ').substring(0, 19);
-      originalWarn.apply(console, [`[${timestamp}] ⚠️`, ...arguments]);
-    };
-
-    const originalError = console.error;
-    console.error = function () {
-      const timestamp = new Date().toISOString().replace('T', ' ').substring(0, 19);
-      originalError.apply(console, [`[${timestamp}] ❌`, ...arguments]);
-    };
-
-    const originalDebug = console.debug;
-    console.debug = function () {
-      const timestamp = new Date().toISOString().replace('T', ' ').substring(0, 19);
-      originalDebug.apply(console, [`[${timestamp}] 🔍`, ...arguments]);
-    };
 
     init();
   </script>
