@@ -4,7 +4,7 @@
 <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Overview 0.2</title>
+    <title>Overview 0.3</title>
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
     <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
     <link rel="icon" type="image/png" href="images/icon-finest.png">
@@ -981,7 +981,9 @@
         }
 
         function ecValues(rows) {
-            const result = total(rows, state.ecKeys.result);
+            // Risultato = somma algebrica delle componenti (Minus/Plus + U/P negoziazione + Rendite), non RISTOT del server
+            const amounts = state.components.map(c => total(rows, c)).filter(Number.isFinite);
+            const result = amounts.length ? sum(amounts) : NaN;
             const average = total(rows, state.ecKeys.average);
             const values = { result, average, perc: ratio(result, average) };
             state.components.forEach(c => values['c:' + c] = total(rows, c));
@@ -1499,7 +1501,7 @@
             if (!state.ecKeys.result) notes.push('ATTENZIONE: campo del risultato totale non trovato. Adeguare FIELDS nel sorgente.');
             if (view === 'components') notes.push('Cliccare una barra per vedere come quella componente si distribuisce.');
             else notes.push(`Barre: ${measureLabel}. Cliccare ${group === 'none' ? 'una barra per il dettaglio dello strumento' : 'una barra per aprire o chiudere il gruppo'}.`);
-            notes.push('Le componenti sono le colonne di importo di getportfolioyield; il risultato totale è letto dal server, non ricalcolato sommandole.');
+            notes.push('Le componenti sono le colonne di importo di getportfolioyield; il risultato totale è la loro somma algebrica.');
             $('ecNote').textContent = notes.join(' ');
 
             updateOverview();
