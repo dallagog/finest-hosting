@@ -770,6 +770,7 @@
             classification: {},
             portfolio: [],
             yields: [],
+            trend: [],
             pfKeys: {},
             ecKeys: {},
             components: [],
@@ -889,6 +890,31 @@
             } catch (e) {
                 return {};
             }
+        }
+
+        async function loadTrend() {
+            const response = await fetch(`${API_URL}/gettrend`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ username: cred.username, token: cred.token, language: cred.language, filter: '', code: '' })
+            });
+            if (response.status === 401 || response.status === 403) {
+                redirectToLogin();
+                throw new Error('Sessione scaduta');
+            }
+            if (!response.ok) throw new Error(`/gettrend: HTTP ${response.status}`);
+            const contentType = response.headers.get('content-type') || '';
+            if (contentType.includes('application/json')) {
+                const errData = await response.json();
+                if (errData && errData.status && errData.status !== 'ok') {
+                    throw new Error(`/gettrend: ${errData.message || errData.status}`);
+                }
+                return errData.trend ?? errData;
+            }
+            const ds = new DecompressionStream('gzip');
+            const decompressed = response.body.pipeThrough(ds);
+            const text = await new Response(decompressed).text();
+            return JSON.parse(text);
         }
 
         async function loadFilter() {
@@ -1629,7 +1655,12 @@
                 $('currency').textContent = state.currency;
             }
 
-            const [pf, ec, cls] = await Promise.allSettled([post('getportfolio'), post('getportfolioyield'), post('getclassification')]);
+            const [pf, ec, cls, trRes] = await Promise.allSettled([
+                post('getportfolio'),
+                post('getportfolioyield'),
+                post('getclassification'),
+                loadTrend()
+            ]);
 
             if (pf.status === 'fulfilled') {
                 state.portfolio = asList(pf.value.portfolio || pf.value);
@@ -1641,6 +1672,12 @@
             }
             if (cls.status === 'fulfilled') addClassification(cls.value.classification || cls.value.data || cls.value);
             else console.warn('Classificazione non disponibile:', cls.reason);
+            if (trRes.status === 'fulfilled') {
+                state.trend = asList(trRes.value?.trend ?? trRes.value);
+                console.debug('Trend caricato:', state.trend.length, 'record');
+            } else {
+                console.warn('Trend non disponibile:', trRes.reason);
+            }
 
             prepareKeys();
             fillSelectors();
