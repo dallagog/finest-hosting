@@ -1,0 +1,463 @@
+<!DOCTYPE html>
+<html lang="it">
+
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Esporta CSV 0.3</title>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
+    <link rel="icon" type="image/png" href="images/icon-finest.png">
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Orbitron:wght@400;700&display=swap');
+
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: Arial, Helvetica, sans-serif;
+            background: #f5f5f0;
+            color: #333;
+            padding: 20px;
+            font-size: 14px;
+        }
+
+        h1,
+        h2,
+        button {
+            font-family: 'Orbitron', sans-serif;
+        }
+
+        h1 {
+            font-size: 20px;
+            text-transform: uppercase;
+            color: #000;
+        }
+
+        h2 {
+            font-size: 14px;
+            color: #000;
+            margin-bottom: 12px;
+        }
+
+        .panel {
+            background: #fff;
+            border: 1px solid #ddd;
+            border-radius: 8px;
+            padding: 18px;
+            margin-bottom: 16px;
+        }
+
+        header.panel {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 12px;
+            flex-wrap: wrap;
+            border-color: #000;
+        }
+
+        .grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+            gap: 12px;
+        }
+
+        label {
+            display: block;
+            color: #555;
+            font-size: 13px;
+        }
+
+        select,
+        input[type="text"] {
+            width: 100%;
+            margin-top: 4px;
+            padding: 8px;
+            border: 1px solid #ccc;
+            border-radius: 4px;
+            background: #fff;
+            font-size: 14px;
+        }
+
+        .checks,
+        #columns {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 8px 20px;
+            margin-top: 14px;
+        }
+
+        .checks label,
+        #columns label {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            cursor: pointer;
+        }
+
+        button {
+            padding: 9px 16px;
+            background: #000;
+            border: 1px solid #000;
+            color: #fff;
+            border-radius: 4px;
+            cursor: pointer;
+            font-weight: bold;
+            font-size: 13px;
+        }
+
+        button.secondary {
+            background: #fff;
+            color: #000;
+        }
+
+        button:disabled {
+            opacity: 0.4;
+            cursor: not-allowed;
+        }
+
+        pre {
+            background: #fafafa;
+            border: 1px solid #ddd;
+            border-radius: 4px;
+            padding: 12px;
+            overflow: auto;
+            max-height: 70vh;
+            font-size: 13px;
+            line-height: 1.5;
+        }
+
+        #warning {
+            color: #b45309;
+            margin-bottom: 10px;
+        }
+
+        #summary {
+            color: #666;
+            margin-top: 4px;
+        }
+
+        #error {
+            display: none;
+            color: #b91c1c;
+        }
+    </style>
+</head>
+
+<body>
+    <header class="panel">
+        <div>
+            <h1 id="title">CSV</h1>
+            <div id="summary"></div>
+        </div>
+        <div>
+            <button id="download"><i class="fa fa-download"></i> <span data-i18n="int.export">Esporta</span></button>
+            <button id="copy" class="secondary"><i class="fa fa-copy"></i> <span
+                    data-i18n="int.csv.copy">Copia</span></button>
+            <button class="secondary" onclick="window.close()"><i class="fa fa-times"></i> <span
+                    data-i18n="int.close">Chiudi</span></button>
+        </div>
+    </header>
+
+    <div class="panel" id="error" data-i18n="int.csv.expired">Dati non disponibili: chiudi questa pagina e ripeti
+        l'esportazione dalla dashboard.</div>
+
+    <main id="content">
+        <section class="panel">
+            <h2 data-i18n="int.csv.format">Formato</h2>
+            <div class="grid">
+                <label><span data-i18n="int.csv.delimiter">Separatore di campo</span>
+                    <select id="delimiter">
+                        <option value=";">Punto e virgola ( ; )</option>
+                        <option value=",">Virgola ( , )</option>
+                        <option value="tab">Tabulazione</option>
+                        <option value="|">Barra verticale ( | )</option>
+                        <option value="custom">Personalizzato…</option>
+                    </select>
+                </label>
+                <label id="customBox"><span data-i18n="int.csv.custom">Separatore personalizzato</span>
+                    <input type="text" id="custom" maxlength="3" value="#">
+                </label>
+                <label><span data-i18n="int.csv.terminator">Terminatore di riga</span>
+                    <select id="terminator">
+                        <option value="crlf">CR+LF (Windows)</option>
+                        <option value="lf">LF (Linux / macOS)</option>
+                        <option value="cr">CR (Mac classico)</option>
+                    </select>
+                </label>
+                <label><span data-i18n="int.csv.qualifier">Delimitatore di testo</span>
+                    <select id="qualifier">
+                        <option value='"'>Virgolette ( " )</option>
+                        <option value="'">Apice ( ' )</option>
+                        <option value="">Nessuno</option>
+                    </select>
+                </label>
+                <label><span data-i18n="int.csv.quoting">Quando delimitare</span>
+                    <select id="quoting">
+                        <option value="needed">Solo se necessario</option>
+                        <option value="text">Tutti i testi</option>
+                        <option value="all">Tutti i campi</option>
+                    </select>
+                </label>
+                <label><span data-i18n="int.csv.decimal">Separatore decimale</span>
+                    <select id="decimal">
+                        <option value=",">Virgola ( 1234,56 )</option>
+                        <option value=".">Punto ( 1234.56 )</option>
+                    </select>
+                </label>
+                <label><span data-i18n="int.csv.precision">Decimali</span>
+                    <select id="precision">
+                        <option value="raw">Come ricevuti</option>
+                        <option value="2">Due decimali</option>
+                    </select>
+                </label>
+                <label><span data-i18n="int.csv.encoding">Codifica</span>
+                    <select id="encoding">
+                        <option value="utf8bom">UTF-8 con BOM (Excel)</option>
+                        <option value="utf8">UTF-8</option>
+                        <option value="utf16">UTF-16 LE</option>
+                    </select>
+                </label>
+                <label><span data-i18n="int.csv.header">Riga di intestazione</span>
+                    <select id="header">
+                        <option value="label">Nomi tradotti</option>
+                        <option value="key">Nomi tecnici dei campi</option>
+                        <option value="none">Nessuna</option>
+                    </select>
+                </label>
+                <label><span data-i18n="int.csv.filename">Nome file</span>
+                    <input type="text" id="filename">
+                </label>
+            </div>
+            <div class="checks">
+                <label><input type="checkbox" id="allRecords"> <span data-i18n="int.csv.allrecords">Includi anche i
+                        record esclusi dai filtri della tabella (rapporti, saldo)</span></label>
+                <label><input type="checkbox" id="lastTerminator" checked> <span
+                        data-i18n="int.csv.lastterminator">Terminatore dopo l'ultima riga</span></label>
+                <label><input type="checkbox" id="safe" checked> <span data-i18n="int.csv.safe">Neutralizza le formule
+                        nei testi (sicurezza Excel)</span></label>
+            </div>
+        </section>
+
+        <section class="panel">
+            <h2 data-i18n="int.csv.columns">Colonne</h2>
+            <button class="secondary" id="allColumns" data-i18n="int.selectall">Seleziona tutti</button>
+            <button class="secondary" id="noColumns" data-i18n="int.deselectall">Deseleziona tutti</button>
+            <div id="columns"></div>
+        </section>
+
+        <section class="panel">
+            <h2 data-i18n="int.csv.result">Risultato</h2>
+            <div id="warning"></div>
+            <pre id="preview"></pre>
+        </section>
+    </main>
+
+    <script>
+        const $ = id => document.getElementById(id);
+        const OPTIONS = ['delimiter', 'custom', 'terminator', 'qualifier', 'quoting', 'decimal', 'precision', 'encoding', 'header'];
+        const TERMINATORS = { crlf: '\r\n', lf: '\n', cr: '\r' };
+        const VISIBLE = { crlf: '␍␊', lf: '␊', cr: '␍' };
+
+        // i dati passano da localStorage a sessionStorage: restano solo in questa scheda
+        function readPayload() {
+            const key = new URLSearchParams(location.search).get('k') || '';
+            if (!key.startsWith('csvExport_')) return null;
+            const stored = localStorage.getItem(key);
+            localStorage.removeItem(key);
+            try {
+                if (stored) sessionStorage.setItem(key, stored);
+                return JSON.parse(stored || sessionStorage.getItem(key));
+            } catch (e) {
+                return stored ? JSON.parse(stored) : null;
+            }
+        }
+
+        const data = readPayload();
+        let translations = {};
+        const tr = (key, fallback) => translations[key] || fallback;
+
+        function delimiter() {
+            const value = $('delimiter').value;
+            if (value === 'tab') return '\t';
+            if (value === 'custom') return $('custom').value || ';';
+            return value;
+        }
+
+        function selectedColumns() {
+            return Array.from($('columns').querySelectorAll('input:checked')).map(c => Number(c.value));
+        }
+
+        // Restituisce le righe già composte (senza terminatore) e il numero di valori modificati
+        function buildLines(limit) {
+            const sep = delimiter();
+            const quote = $('qualifier').value;
+            const mode = $('quoting').value;
+            const columns = selectedColumns();
+            const records = data.rows[$('allRecords').checked ? 'all' : 'table'];
+            let altered = 0;
+
+            const format = (value, key) => {
+                if (value === null || value === undefined) return { text: '', isText: false };
+                // i codici (conto, strumento, ISIN...) non vanno trattati come numeri
+                const isCode = /^id_|ticker|isin|code/i.test(key);
+                const numericString = typeof value === 'string' && /^-?\d+(\.\d+)?$/.test(value);
+                if (!isCode && (typeof value === 'number' || numericString)) {
+                    const text = $('precision').value === '2' ? Number(value).toFixed(2) : String(value);
+                    return { text: text.replace('.', $('decimal').value), isText: false };
+                }
+                let text = typeof value === 'object' ? JSON.stringify(value) : String(value);
+                if ($('safe').checked && /^[=+@\t\r]|^-(?=[^-\s])/.test(text)) text = "'" + text;
+                return { text, isText: true };
+            };
+
+            const field = ({ text, isText }) => {
+                const special = text.includes(sep) || /[\r\n]/.test(text) || (quote && text.includes(quote)) || /^\s|\s$/.test(text);
+                if (quote && (mode === 'all' || (mode === 'text' && isText) || special)) {
+                    return quote + text.split(quote).join(quote + quote) + quote;
+                }
+                // senza delimitatore di testo i caratteri in conflitto vengono sostituiti
+                if (!quote && (text.includes(sep) || /[\r\n]/.test(text))) {
+                    altered++;
+                    return text.split(sep).join(' ').replace(/[\r\n]+/g, ' ');
+                }
+                return text;
+            };
+
+            const lines = [];
+            if (!columns.length) return { lines, altered, total: 0 };
+            if ($('header').value !== 'none') {
+                lines.push(columns.map(i => field({ text: String(data.columns[i][$('header').value]), isText: true })).join(sep));
+            }
+            records.slice(0, limit).forEach(row => {
+                lines.push(columns.map(i => field(format(row[i], data.columns[i].key))).join(sep));
+            });
+            return { lines, altered, total: records.length };
+        }
+
+        function buildCsv() {
+            const end = TERMINATORS[$('terminator').value];
+            const { lines } = buildLines();
+            return lines.join(end) + ($('lastTerminator').checked && lines.length ? end : '');
+        }
+
+        function encode(text) {
+            const encoding = $('encoding').value;
+            if (encoding === 'utf16') {
+                const buffer = new DataView(new ArrayBuffer((text.length + 1) * 2));
+                buffer.setUint16(0, 0xFEFF, true);
+                for (let i = 0; i < text.length; i++) buffer.setUint16((i + 1) * 2, text.charCodeAt(i), true);
+                return new Blob([buffer], { type: 'text/csv;charset=utf-16le' });
+            }
+            return new Blob([(encoding === 'utf8bom' ? '\uFEFF' : '') + text], { type: 'text/csv;charset=utf-8' });
+        }
+
+        function refresh() {
+            $('customBox').style.display = $('delimiter').value === 'custom' ? 'block' : 'none';
+            const { lines, altered, total } = buildLines();
+            const mark = VISIBLE[$('terminator').value];
+            $('preview').textContent = lines.map((line, i) =>
+                line.replace(/\t/g, '→\t') + (i < lines.length - 1 || $('lastTerminator').checked ? mark : '')).join('\n');
+
+            const columns = selectedColumns().length;
+            $('summary').textContent = `${total} ${tr('int.csv.records', 'record')} · ${columns} ${tr('int.csv.columnscount', 'colonne')}`;
+            $('download').disabled = $('copy').disabled = !columns;
+
+            const warnings = [];
+            if (delimiter() === $('decimal').value) {
+                warnings.push(tr('int.csv.warn.decimal', 'Separatore di campo e decimale coincidono: i numeri vengono delimitati o modificati.'));
+            }
+            if (altered) {
+                warnings.push(tr('int.csv.warn.altered', 'Senza delimitatore di testo alcuni valori vengono modificati per non spezzare i campi.'));
+            }
+            if (!total) warnings.push(tr('int.export.nodata', 'Nessun dato da esportare'));
+            $('warning').textContent = warnings.join(' ');
+
+            try {
+                localStorage.setItem('csvOptions', JSON.stringify(Object.fromEntries(OPTIONS.map(id => [id, $(id).value]))));
+            } catch (e) { }
+        }
+
+        async function init() {
+            if (!data) {
+                $('error').style.display = 'block';
+                $('content').style.display = 'none';
+                $('download').disabled = $('copy').disabled = true;
+                return;
+            }
+
+            try {
+                const response = await fetch(`lang/${encodeURIComponent(data.language)}.json`);
+                if (response.ok) translations = await response.json();
+            } catch (e) {
+                console.warn('Traduzioni non disponibili:', e);
+            }
+            document.querySelectorAll('[data-i18n]').forEach(el => {
+                el.textContent = tr(el.dataset.i18n, el.textContent);
+            });
+
+            const section = data.type === 'portfolio'
+                ? tr('int.portfolio', 'Portafoglio')
+                : tr('int.profitability', 'Redditività');
+            $('title').textContent = `${tr('int.export', 'Esporta')} CSV - ${section}`;
+            document.title = $('title').textContent;
+            $('filename').value = data.fileName;
+
+            data.columns.forEach((column, i) => {
+                const label = document.createElement('label');
+                const check = document.createElement('input');
+                check.type = 'checkbox';
+                check.value = i;
+                check.checked = true;
+                label.append(check, column.label);
+                $('columns').appendChild(label);
+            });
+
+            try {
+                const saved = JSON.parse(localStorage.getItem('csvOptions')) || {};
+                OPTIONS.forEach(id => { if (saved[id] !== undefined) $(id).value = saved[id]; });
+            } catch (e) { }
+
+            $('content').addEventListener('input', refresh);
+            $('content').addEventListener('change', refresh);
+            const setColumns = checked => {
+                $('columns').querySelectorAll('input').forEach(c => c.checked = checked);
+                refresh();
+            };
+            $('allColumns').onclick = () => setColumns(true);
+            $('noColumns').onclick = () => setColumns(false);
+
+            $('download').onclick = () => {
+                const name = ($('filename').value.trim() || data.fileName).replace(/[\\/:*?"<>|]/g, '_').replace(/\.csv$/i, '');
+                const link = document.createElement('a');
+                link.href = URL.createObjectURL(encode(buildCsv()));
+                link.download = name + '.csv';
+                document.body.appendChild(link);
+                link.click();
+                link.remove();
+                setTimeout(() => URL.revokeObjectURL(link.href), 1000);
+            };
+
+            $('copy').onclick = async () => {
+                const label = $('copy').querySelector('span');
+                const original = label.textContent;
+                try {
+                    await navigator.clipboard.writeText(buildCsv());
+                    label.textContent = tr('int.csv.copied', 'Copiato');
+                } catch (e) {
+                    label.textContent = tr('int.csv.copyfailed', 'Copia non riuscita');
+                }
+                setTimeout(() => { label.textContent = original; }, 2000);
+            };
+
+            refresh();
+        }
+
+        init();
+    </script>
+</body>
+
+</html>

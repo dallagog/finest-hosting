@@ -1,0 +1,389 @@
+<!DOCTYPE html>
+<html lang="it">
+
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Esporta PDF 0.3</title>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.8.2/jspdf.plugin.autotable.min.js"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
+    <link rel="icon" type="image/png" href="images/icon-finest.png">
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Orbitron:wght@400;700&display=swap');
+
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: Arial, Helvetica, sans-serif;
+            background: #f5f5f0;
+            color: #333;
+            padding: 20px;
+            height: 100vh;
+            display: flex;
+            flex-direction: column;
+            gap: 16px;
+        }
+
+        h1,
+        button {
+            font-family: 'Orbitron', sans-serif;
+        }
+
+        h1 {
+            font-size: 20px;
+            text-transform: uppercase;
+            color: #000;
+        }
+
+        header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 12px;
+            flex-wrap: wrap;
+            background: #fff;
+            border: 1px solid #000;
+            border-radius: 8px;
+            padding: 18px;
+        }
+
+        #summary {
+            color: #666;
+            margin-top: 4px;
+            font-size: 14px;
+        }
+
+        button {
+            padding: 9px 16px;
+            background: #000;
+            border: 1px solid #000;
+            color: #fff;
+            border-radius: 4px;
+            cursor: pointer;
+            font-weight: bold;
+            font-size: 13px;
+        }
+
+        button.secondary {
+            background: #fff;
+            color: #000;
+        }
+
+        button:disabled {
+            opacity: 0.4;
+            cursor: not-allowed;
+        }
+
+        #preview {
+            flex: 1;
+            width: 100%;
+            min-height: 300px;
+            border: 1px solid #ddd;
+            border-radius: 8px;
+            background: #fff;
+        }
+
+        #message {
+            display: none;
+            padding: 14px;
+            background: #fff;
+            border: 1px solid #ccc;
+            border-radius: 8px;
+        }
+    </style>
+</head>
+
+<body>
+    <header>
+        <div>
+            <h1 id="title">PDF</h1>
+            <div id="summary"></div>
+        </div>
+        <div>
+            <button id="download" disabled><i class="fa fa-download"></i> <span
+                    data-i18n="int.export">Esporta</span></button>
+            <button id="open" class="secondary" disabled><i class="fa fa-print"></i> <span data-i18n="int.pdf.open">Apri
+                    / Stampa</span></button>
+            <button class="secondary" onclick="window.close()"><i class="fa fa-times"></i> <span
+                    data-i18n="int.close">Chiudi</span></button>
+        </div>
+    </header>
+
+    <div id="message"></div>
+    <iframe id="preview" title="PDF"></iframe>
+
+    <script>
+        const $ = id => document.getElementById(id);
+        let translations = {};
+        const tr = (key, fallback) => translations[key] || fallback;
+
+        // i dati passano da localStorage a sessionStorage: restano solo in questa scheda
+        function readPayload() {
+            const key = new URLSearchParams(location.search).get('k') || '';
+            if (!key.startsWith('pdfExport_')) return null;
+            const stored = localStorage.getItem(key);
+            localStorage.removeItem(key);
+            try {
+                if (stored) sessionStorage.setItem(key, stored);
+                return JSON.parse(stored || sessionStorage.getItem(key));
+            } catch (e) {
+                return stored ? JSON.parse(stored) : null;
+            }
+        }
+
+        const payload = readPayload();
+
+        const PDF_NAVY = [23, 37, 61];
+        const PDF_GREY = [105, 114, 128];
+
+        function pdfClean(text) {
+            return String(text ?? '')
+                .replace(/[\u00a0\u2009\u202f]/g, ' ')
+                .replace(/\u2212/g, '-')
+                .replace(/[▲▼⋮]/g, '')
+                .trim();
+        }
+
+        // I font standard del PDF coprono solo l'alfabeto dell'Europa occidentale:
+        // per altri caratteri (greco, cirillico, est Europa) si carica DejaVu Sans.
+        async function choosePdfFont(pdf, allText) {
+            const westernOnly = /^[\x00-\xFF€‚ƒ„…†‡ˆ‰Š‹ŒŽ‘’“”•–—˜™š›œžŸ]*$/;
+            if (westernOnly.test(allText)) return 'helvetica';
+            try {
+                const base = 'https://cdn.jsdelivr.net/npm/dejavu-fonts-ttf@2.37.3/ttf/';
+                for (const [file, style] of [['DejaVuSans.ttf', 'normal'], ['DejaVuSans-Bold.ttf', 'bold']]) {
+                    const response = await fetch(base + file);
+                    if (!response.ok) throw new Error('HTTP ' + response.status);
+                    const bytes = new Uint8Array(await response.arrayBuffer());
+                    let binary = '';
+                    for (let i = 0; i < bytes.length; i += 0x8000) {
+                        binary += String.fromCharCode.apply(null, bytes.subarray(i, i + 0x8000));
+                    }
+                    pdf.addFileToVFS(file, btoa(binary));
+                    pdf.addFont(file, 'DejaVu', style);
+                }
+                return 'DejaVu';
+            } catch (error) {
+                console.warn('Font Unicode non disponibile:', error);
+                return 'helvetica';
+            }
+        }
+
+        // Sceglie formato pagina e corpo del testo in modo che le colonne restino leggibili
+        function layoutPdfColumns(data, font, measure) {
+            const attempts = [['a4', 10], ['a4', 9], ['a3', 10], ['a3', 9], ['a3', 8]];
+            let result;
+
+            for (const [format, size] of attempts) {
+                const usable = (format === 'a4' ? 297 : 420) - 20;
+                const width = (text, bold) => {
+                    measure.setFont(font, bold ? 'bold' : 'normal');
+                    measure.setFontSize(size);
+                    return measure.getTextWidth(text) * 1.03;
+                };
+                const longestWord = (text, bold) => Math.max(0, ...text.split(/\s+/).map(w => width(w, bold)));
+
+                const cols = data.head.map((label, i) => {
+                    const numeric = data.rows.some(r => r.cells[i].right);
+                    // le etichette di gruppo possono estendersi sulle celle vuote accanto
+                    const cells = data.rows.filter(r => !(i === 0 && r.kind !== 'row'));
+                    const full = Math.max(0, ...cells.map(r => width(r.cells[i].text, r.kind !== 'row')));
+                    const word = Math.max(longestWord(label, true),
+                        i === 0 ? width(tr('int.total', 'TOTALE'), true) : 0,
+                        ...cells.map(r => longestWord(r.cells[i].text, r.kind !== 'row')));
+                    const min = (numeric ? Math.max(full, word) : Math.max(word, Math.min(full, 45))) + 4.5;
+                    const pref = Math.max(min, Math.min(Math.max(full, width(label, true)), 80) + 4.5);
+                    return { numeric, min, pref };
+                });
+
+                const minSum = cols.reduce((a, c) => a + c.min, 0);
+                const prefSum = cols.reduce((a, c) => a + c.pref, 0);
+                const fits = minSum <= usable;
+                let widths;
+                if (!fits) widths = cols.map(c => c.min);
+                else if (prefSum <= usable) widths = cols.map(c => c.pref * usable / prefSum);
+                else {
+                    const share = (usable - minSum) / (prefSum - minSum);
+                    widths = cols.map(c => c.min + (c.pref - c.min) * share);
+                }
+                result = { format, size, usable, widths, fits, numeric: cols.map(c => c.numeric) };
+                if (fits) break;
+            }
+            return result;
+        }
+
+        async function buildPdf() {
+            const { title, info, reports, language } = payload;
+            const data = payload.table;
+
+            const allText = pdfClean([title, ...info.flat(), ...reports, ...data.head,
+                ...data.rows.flatMap(r => r.cells.map(c => c.text))].join('')).replace(/[\n\r\t]/g, '');
+            // documento di appoggio per misurare i testi con il font definitivo
+            const probe = new window.jspdf.jsPDF({ unit: 'mm' });
+            const probeFont = await choosePdfFont(probe, allText);
+            const layout = layoutPdfColumns(data, probeFont, probe);
+
+            const pdf = new window.jspdf.jsPDF({ orientation: 'landscape', unit: 'mm', format: layout.format });
+            const font = probeFont === 'helvetica' ? 'helvetica' : await choosePdfFont(pdf, allText);
+            const pageWidth = pdf.internal.pageSize.getWidth();
+            const pageHeight = pdf.internal.pageSize.getHeight();
+            const margin = 10;
+            const now = new Date().toLocaleString((language || 'it_IT').replace('_', '-'),
+                { dateStyle: 'short', timeStyle: 'short' });
+
+            // --- Intestazione della prima pagina ---
+            pdf.setFillColor(...PDF_NAVY);
+            pdf.roundedRect(margin, margin, layout.usable, 16, 2, 2, 'F');
+            pdf.setFont(font, 'bold');
+            pdf.setFontSize(18);
+            pdf.setTextColor(255);
+            pdf.text(title, margin + 6, margin + 10.5);
+            pdf.setFont(font, 'normal');
+            pdf.setFontSize(10);
+            pdf.text(pdfClean(now), pageWidth - margin - 6, margin + 10, { align: 'right' });
+
+            let y = margin + 23;
+            const perRow = 4;
+            const cellWidth = layout.usable / perRow;
+            info.forEach(([label, value], i) => {
+                const x = margin + (i % perRow) * cellWidth;
+                const top = y + Math.floor(i / perRow) * 12;
+                pdf.setFont(font, 'normal');
+                pdf.setFontSize(8);
+                pdf.setTextColor(...PDF_GREY);
+                pdf.text(pdfClean(label).toUpperCase(), x, top);
+                pdf.setFont(font, 'bold');
+                pdf.setFontSize(11);
+                pdf.setTextColor(...PDF_NAVY);
+                pdf.text(pdf.splitTextToSize(pdfClean(value), cellWidth - 4)[0] || '-', x, top + 5);
+            });
+            y += Math.ceil(info.length / perRow) * 12 + 1;
+
+            pdf.setFont(font, 'normal');
+            pdf.setFontSize(8);
+            pdf.setTextColor(...PDF_GREY);
+            pdf.text(`${tr('int.reports.selected', 'Rapporti selezionati').toUpperCase()} (${reports.length})`, margin, y);
+            pdf.setFontSize(10);
+            pdf.setTextColor(...PDF_NAVY);
+            let lines = pdf.splitTextToSize(pdfClean(reports.join('   •   ')
+                || tr('int.no.reports.selected', 'Nessun rapporto selezionato')), layout.usable);
+            if (lines.length > 4) lines = [...lines.slice(0, 3), lines[3] + ' …'];
+            pdf.text(lines, margin, y + 5);
+            y += 5 + lines.length * 4.6;
+
+            // --- Tabella ---
+            const body = data.rows.map(row => {
+                const cells = [];
+                for (let i = 0; i < row.cells.length; i++) {
+                    const cell = row.cells[i];
+                    let content = cell.text;
+                    let span = 1;
+                    if (row.kind !== 'row' && i === 0) {
+                        if (row.kind === 'grand' && (!content || content === 'TOTAL')) content = tr('int.total', 'TOTALE');
+                        while (layout.fits && i + span < row.cells.length && !row.cells[i + span].text) span++;
+                    }
+                    const styles = { halign: cell.right || (layout.numeric[i] && !(row.kind !== 'row' && i === 0)) ? 'right' : 'left' };
+                    if (row.kind === 'group') Object.assign(styles, { fontStyle: 'bold', fillColor: [225, 232, 242] });
+                    if (row.kind === 'grand') Object.assign(styles, { fontStyle: 'bold', fillColor: PDF_NAVY, textColor: 255 });
+                    // verde / rosso delle percentuali (i grigi a video restano neri)
+                    const [r, g, b] = cell.color;
+                    if (row.kind !== 'grand' && cell.color.length === 3 && !(r === g && g === b)) {
+                        styles.textColor = g > r ? [21, 128, 61] : [185, 28, 28];
+                    }
+                    cells.push({ content, colSpan: span, styles });
+                    i += span - 1;
+                }
+                return cells;
+            });
+
+            const columnStyles = {};
+            layout.widths.forEach((w, i) => columnStyles[i] = { cellWidth: w });
+
+            // colonna ripetuta sulle pagine affiancate: la descrizione, se presente
+            const repeatColumn = Math.max(0, payload.descriptionIndex);
+
+            pdf.autoTable({
+                head: [data.head.map((label, i) => ({ content: label, styles: { halign: layout.numeric[i] ? 'right' : 'left' } }))],
+                body: body,
+                startY: y,
+                margin: { left: margin, right: margin, top: 16, bottom: 14 },
+                theme: 'plain',
+                styles: {
+                    font: font, fontSize: layout.size, textColor: [31, 41, 55], overflow: 'linebreak', valign: 'middle',
+                    cellPadding: { top: 2.2, bottom: 2.2, left: 2, right: 2 },
+                    lineColor: [222, 226, 232], lineWidth: { bottom: 0.15 }
+                },
+                headStyles: { fillColor: [238, 241, 246], textColor: PDF_NAVY, fontStyle: 'bold', lineColor: PDF_NAVY, lineWidth: { bottom: 0.5 } },
+                alternateRowStyles: { fillColor: [249, 250, 252] },
+                columnStyles: columnStyles,
+                rowPageBreak: 'avoid',
+                // se le colonne non stanno in A3, proseguono in pagine affiancate ripetendo la descrizione
+                horizontalPageBreak: !layout.fits,
+                horizontalPageBreakRepeat: layout.fits ? undefined : repeatColumn
+            });
+
+            // --- Testatine e numeri di pagina ---
+            const pages = pdf.internal.getNumberOfPages();
+            for (let page = 1; page <= pages; page++) {
+                pdf.setPage(page);
+                pdf.setFont(font, 'normal');
+                pdf.setFontSize(8);
+                pdf.setTextColor(...PDF_GREY);
+                if (page > 1) pdf.text(`${title} - ${pdfClean(now)}`, margin, 10);
+                pdf.text(`${page} / ${pages}`, pageWidth - margin, pageHeight - 6, { align: 'right' });
+            }
+
+            return pdf;
+        }
+
+        function showStatus(text) {
+            $('message').textContent = text;
+            $('message').style.display = text ? 'block' : 'none';
+        }
+
+        async function init() {
+            if (!payload) {
+                $('preview').style.display = 'none';
+                showStatus("Dati non disponibili: chiudi questa pagina e ripeti l'esportazione dalla dashboard.");
+                return;
+            }
+
+            try {
+                const response = await fetch(`lang/${encodeURIComponent(payload.language)}.json`);
+                if (response.ok) translations = await response.json();
+            } catch (e) {
+                console.warn('Traduzioni non disponibili:', e);
+            }
+            document.querySelectorAll('[data-i18n]').forEach(el => {
+                el.textContent = tr(el.dataset.i18n, el.textContent);
+            });
+            $('title').textContent = `${tr('int.pdf.report', 'Report PDF')} - ${payload.title}`;
+            document.title = $('title').textContent;
+            showStatus(tr('int.inprogress', 'In elaborazione...'));
+
+            try {
+                const pdf = await buildPdf();
+                const url = URL.createObjectURL(pdf.output('blob'));
+                $('preview').src = url;
+                $('summary').textContent = `${payload.fileName}.pdf · ${pdf.internal.getNumberOfPages()} ${tr('int.pdf.pages', 'pagine')} · ${pdf.internal.pageSize.getWidth() > 300 ? 'A3' : 'A4'}`;
+                $('download').onclick = () => pdf.save(payload.fileName + '.pdf');
+                $('open').onclick = () => window.open(url, '_blank');
+                $('download').disabled = $('open').disabled = false;
+                showStatus('');
+            } catch (error) {
+                console.error('Error building PDF:', error);
+                $('preview').style.display = 'none';
+                showStatus(tr('int.export.error', 'Errore durante la creazione del PDF'));
+            }
+        }
+
+        init();
+    </script>
+</body>
+
+</html>
