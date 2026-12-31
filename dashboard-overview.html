@@ -4,7 +4,7 @@
 <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Overview 0.7</title>
+    <title>Overview 0.1</title>
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
     <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
     <link rel="icon" type="image/png" href="images/icon-finest.png">
@@ -321,7 +321,7 @@
 
         .ov-bridge {
             display: grid;
-            grid-template-columns: repeat(5, minmax(0, 1fr));
+            grid-template-columns: repeat(3, minmax(0, 1fr));
             gap: 8px;
         }
 
@@ -1255,7 +1255,7 @@
                 + (Number.isFinite(perc) ? ` (${plus(perc)}${pct(perc)})` : '');
         }
 
-        function renderBridge(start, vp, mp, up, re) {
+        function renderBridge(start, vp, up, re) {
             const step = (label, value, kind) => {
                 const box = el('div', label, 'ov-step ' + kind);
                 const isDelta = kind !== 'start' && kind !== 'end';
@@ -1263,20 +1263,15 @@
                 return box;
             };
             const vp0 = start ? start.market : NaN;
-            const dmp = start ? mp - start.gain : NaN;
-            // Differenza a quadratura: valore finale - iniziale - variazione M/P - negoziazione - rendite
-            const flows = [vp, vp0, dmp, up, re].every(Number.isFinite) ? vp - vp0 - dmp - up - re : NaN;
 
             $('ovBridge').replaceChildren(
                 step('Valore iniziale', vp0, 'start'),
-                step('Apporti netti', flows, 'flow'),
-                step('Variaz. minus/plus', dmp, 'delta'),
                 step('Negoziazione', up, 'delta'),
                 step('Rendite', re, 'delta'),
                 step('Valore finale', vp, 'end')
             );
             $('ovNote').textContent = start
-                ? `Valori iniziali da gettrend al ${new Date(start.date).toLocaleDateString(locale(), { timeZone: 'UTC' })}. "Apporti netti" è calcolato per differenza, supponendo che utili realizzati e rendite restino nel portafoglio.`
+                ? `Valori iniziali da gettrend al ${new Date(start.date).toLocaleDateString(locale(), { timeZone: 'UTC' })}.`
                 : 'Valori iniziali non disponibili: gettrend non contiene dati riconosciuti alla data iniziale (oppure non permette di applicare le esclusioni).';
         }
 
@@ -1324,7 +1319,7 @@
             $('ovRisultatoSub').textContent = (byChange ? 'Variazione minus/plus' : 'Minus/plus finale')
                 + ' + negoziazione + rendite · % sulla giacenza media';
 
-            renderBridge(start, vp, mp, up, re);
+            renderBridge(start, vp, up, re);
         }
 
         // ========== COMPONENTI GRAFICHE ==========
