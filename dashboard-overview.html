@@ -4,7 +4,7 @@
 <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Overview 0.2</title>
+    <title>Overview 0.3</title>
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
     <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
     <link rel="icon" type="image/png" href="images/icon-finest.png">
@@ -404,7 +404,7 @@
         .controls {
             display: flex;
             gap: 14px;
-            align-items: center;
+            align-items: flex-start;
             flex-wrap: wrap;
             font-size: 12px;
             margin-bottom: 12px;
@@ -421,6 +421,28 @@
             border-radius: 14px;
             padding: 3px 10px;
             background: #fafafa;
+        }
+
+        .trend-multi {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 8px;
+            align-items: center;
+        }
+
+        .trend-multi label {
+            border: 1px solid #ccc;
+            border-radius: 14px;
+            padding: 4px 10px;
+            background: #fafafa;
+            cursor: pointer;
+            user-select: none;
+        }
+
+        .trend-multi label.active {
+            border-color: #000;
+            background: #f0f0ea;
+            font-weight: 700;
         }
 
         .pie-layout {
@@ -799,9 +821,7 @@
                 <label>Divisa
                     <select id="trendCurrency"></select>
                 </label>
-                <label>Campo
-                    <select id="trendField"></select>
-                </label>
+                <div class="trend-multi" id="trendFields" role="group" aria-label="Campi a controvalore"></div>
             </div>
             <div class="bar-box" style="height: 420px;">
                 <canvas id="trendChart" aria-label="Grafico andamentale"></canvas>
@@ -843,7 +863,6 @@
             average: ['GIACMED'],
             trading: ['U/P negoziazione', 'UPNEG', 'UP', 'UTIPER', 'UTILE_PERDITA', 'negoziazione'],
             income: ['RE', 'RENDITE', 'CEDOLE', 'DIVIDENDI'],
-            // campo data nei record di gettrend (serve per i valori alla data iniziale)
             trendDate: ['date', 'data', 'date_ref', 'ref_date', 'reference_date', 'valuation_date']
         };
         const YIELD_COMPONENTS = null;
@@ -1083,7 +1102,6 @@
         }
 
         function ecValues(rows) {
-            // Risultato = somma algebrica delle componenti (Minus/Plus + U/P negoziazione + Rendite), non RISTOT del server
             const amounts = state.components.map(c => total(rows, c)).filter(Number.isFinite);
             const result = amounts.length ? sum(amounts) : NaN;
             const average = total(rows, state.ecKeys.average);
@@ -1142,7 +1160,6 @@
 
         function resolveIncomeValue(ecRows) {
             const label = c => tr(c, c) + ' ' + c;
-            // Se esiste una colonna "Rendite" complessiva si usa quella, altrimenti si sommano le singole voci
             const aggregate = state.components.find(c => /^(re|rendite|income)$/i.test(c) || /^rendite$/i.test(tr(c, c)));
             if (aggregate) return total(ecRows, aggregate);
             const parts = state.components.filter(c => /rendit|cedol|dividend|interess|coupon|income/i.test(label(c)));
@@ -1168,7 +1185,6 @@
                 : (value || '—');
         };
 
-        // Valori alla data iniziale, letti da gettrend. Restituisce null se non sono ricavabili con certezza.
         function initialSnapshot() {
             const start = parseDate(state.dateStart);
             const rows = visibleAccounts(state.trend.filter(r => r && typeof r === 'object'));
@@ -1177,7 +1193,6 @@
             if (!Number.isFinite(start) || !dateKey || !market) return null;
 
             const byInstrument = rows.every(r => r.id_instrument !== undefined);
-            // Senza dettaglio per strumento non si possono applicare le esclusioni: meglio non mostrare il dato
             if (!byInstrument && state.excluded.pf.size) return null;
 
             const WEEK = 7 * 864e5;
@@ -1243,17 +1258,15 @@
 
             const hasAny = Number.isFinite(mp) || Number.isFinite(up) || Number.isFinite(re);
             const start = initialSnapshot();
-            // Come nel report: conta la variazione della minus/plus; senza il valore iniziale si usa quella finale
             const byChange = Boolean(start) && Number.isFinite(start.gain) && Number.isFinite(mp);
             const risultato = hasAny ? sum([byChange ? mp - start.gain : mp, up, re]) : NaN;
             const giacenza = total(ecRows, state.ecKeys.average);
-            const perc = ratio(risultato, giacenza); // risultato del periodo / giacenza media * 100
+            const perc = ratio(risultato, giacenza);
 
             $('ovDateStart').textContent = showDate(state.dateStart);
             $('ovDateEnd').textContent = showDate(state.dateEnd);
             $('ovSubtitle').textContent = `Portafoglio ${cred.username} · importi in ${state.currency === 'EUR' ? 'euro' : state.currency}`;
             const end = parseDate(state.dateEnd);
-            // Mostra la data completa (incluso l'anno)
             const at = Number.isFinite(end) ? ' al ' + showDate(state.dateEnd) : '';
             document.querySelectorAll('.ov-at').forEach(node => node.textContent = at);
 
@@ -1261,7 +1274,6 @@
             setValue('ovCP', cp);
             setValue('ovGM', giacenza);
             setValue('ovVI', start ? start.market : NaN);
-            // Mostra la data completa (incluso l'anno)
             $('ovStartAt').textContent = Number.isFinite(parseDate(state.dateStart)) ? ' al ' + showDate(state.dateStart) : '';
             $('ovVISub').textContent = start ? 'Patrimonio alla data iniziale' : 'Non disponibile';
             $('ovPerc').textContent = plus(perc) + pct(perc);
@@ -1712,15 +1724,16 @@
 
         // ========== 3. ANDAMENTALE ==========
         const TREND_FIELDS = [
-            { key: 'CTVMKTTQ', fallback: 'Controvalore di mercato' },
-            { key: 'SPECOM', fallback: 'Spese e commissioni' },
-            { key: 'U/P', fallback: 'Utile/Perdita' },
-            { key: 'M/P', fallback: 'Minus/Plus' },
-            { key: 'GIACMED', fallback: 'Giacenza media' },
-            { key: 'RISTOT', fallback: 'Risultato totale' }
+            { key: 'CTVMKTTQ', fallback: 'Controvalore di mercato', noPercent: true },
+            { key: 'SPECOM', fallback: 'Spese e commissioni', noPercent: false },
+            { key: 'U/P', fallback: 'Utile/Perdita', noPercent: false },
+            { key: 'M/P', fallback: 'Minus/Plus', noPercent: false },
+            { key: 'GIACMED', fallback: 'Giacenza media', noPercent: true },
+            { key: 'RISTOT', fallback: 'Risultato totale', noPercent: false }
         ];
+        const TREND_NO_PERCENT = new Set(['CTVMKTTQ', 'GIACMED']);
+        const selectedTrendFields = new Set(['RISTOT']);
 
-        // Estrae { value, currency } da stringhe tipo "123.45:EUR"
         function parseTrendAmount(raw) {
             if (typeof raw !== 'string') return null;
             const idx = raw.lastIndexOf(':');
@@ -1730,7 +1743,6 @@
             return (Number.isFinite(val) && cur) ? { value: val, currency: cur } : null;
         }
 
-        // Raccoglie tutte le divise presenti in t.json (valutazione + strumenti)
         function getTrendCurrencies() {
             const currencies = new Set();
             if (state.currency) currencies.add(String(state.currency).toUpperCase());
@@ -1767,7 +1779,7 @@
             }
 
             const curSelect = $('trendCurrency');
-            const fieldSelect = $('trendField');
+            const fieldsBox = $('trendFields');
 
             const currencies = getTrendCurrencies();
             const evalCur = String(state.currency || 'EUR').toUpperCase();
@@ -1779,13 +1791,26 @@
             );
             curSelect.value = currencies.includes(evalCur) ? evalCur : currencies[0];
 
-            fieldSelect.replaceChildren(
-                ...TREND_FIELDS.map(f => Object.assign(el('option', tr(f.key, f.fallback)), { value: f.key }))
+            fieldsBox.replaceChildren(
+                el('span', 'Valori:'),
+                ...TREND_FIELDS.map(f => {
+                    const lbl = el('label', null, selectedTrendFields.has(f.key) ? 'active' : '');
+                    const cb = el('input');
+                    cb.type = 'checkbox';
+                    cb.value = f.key;
+                    cb.checked = selectedTrendFields.has(f.key);
+                    cb.onchange = () => {
+                        if (cb.checked) selectedTrendFields.add(f.key);
+                        else selectedTrendFields.delete(f.key);
+                        lbl.classList.toggle('active', cb.checked);
+                        renderTrend();
+                    };
+                    lbl.append(cb, document.createTextNode(tr(f.key, f.fallback)));
+                    return lbl;
+                })
             );
-            fieldSelect.value = 'RISTOT';
 
             curSelect.onchange = renderTrend;
-            fieldSelect.onchange = renderTrend;
 
             msg.hidden = true;
             $('trendBody').hidden = false;
@@ -1794,14 +1819,12 @@
 
         function renderTrend() {
             const selectedCurrency = $('trendCurrency').value;
-            const selectedField = $('trendField').value;
-            const fieldLabel = $('trendField').selectedOptions[0]?.textContent || selectedField;
+            const activeFields = TREND_FIELDS.filter(f => selectedTrendFields.has(f.key));
 
             const startTs = parseDate(state.dateStart);
             const endTs = parseDate(state.dateEnd);
             const activeAccounts = state.accounts.length ? new Set(state.accounts.map(normalizeAccount)) : null;
 
-            // Aggrega per data: { fieldSum, giacSum }
             const byDate = new Map();
 
             Object.entries(state.trendRaw || {}).forEach(([accId, instruments]) => {
@@ -1817,17 +1840,27 @@
                         if (Number.isFinite(startTs) && ts < startTs) return;
                         if (Number.isFinite(endTs) && ts > endTs) return;
 
-                        const fieldAmt = parseTrendAmount(rec[selectedField]);
                         const giacAmt = parseTrendAmount(rec['GIACMED']);
-
-                        const validField = fieldAmt && fieldAmt.currency === selectedCurrency ? fieldAmt.value : 0;
                         const validGiac = giacAmt && giacAmt.currency === selectedCurrency ? giacAmt.value : 0;
 
-                        if (validField !== 0 || validGiac !== 0) {
-                            if (!byDate.has(dateStr)) byDate.set(dateStr, { fieldSum: 0, giacSum: 0 });
+                        let hasAny = validGiac !== 0;
+                        const fieldVals = {};
+                        TREND_FIELDS.forEach(f => {
+                            const amt = parseTrendAmount(rec[f.key]);
+                            const v = amt && amt.currency === selectedCurrency ? amt.value : 0;
+                            fieldVals[f.key] = v;
+                            if (v !== 0) hasAny = true;
+                        });
+
+                        if (hasAny) {
+                            if (!byDate.has(dateStr)) {
+                                const initEntry = { giacSum: 0 };
+                                TREND_FIELDS.forEach(f => { initEntry[f.key] = 0; });
+                                byDate.set(dateStr, initEntry);
+                            }
                             const acc = byDate.get(dateStr);
-                            acc.fieldSum += validField;
                             acc.giacSum += validGiac;
+                            TREND_FIELDS.forEach(f => { acc[f.key] += fieldVals[f.key]; });
                         }
                     });
                 });
@@ -1835,41 +1868,52 @@
 
             const sortedDates = [...byDate.keys()].sort((a, b) => parseDate(a) - parseDate(b));
             const labels = sortedDates.map(showDate);
-            const values = sortedDates.map(d => byDate.get(d).fieldSum);
-            const percs = sortedDates.map(d => {
-                const entry = byDate.get(d);
-                return entry.giacSum !== 0 ? (entry.fieldSum / entry.giacSum) * 100 : null;
+
+            const datasets = [];
+            let hasPercentDataset = false;
+
+            activeFields.forEach((f, idx) => {
+                const color = PALETTE[idx % PALETTE.length];
+                const label = tr(f.key, f.fallback);
+                const values = sortedDates.map(d => byDate.get(d)[f.key]);
+
+                datasets.push({
+                    label: `${label} (${selectedCurrency})`,
+                    data: values,
+                    yAxisID: 'yVal',
+                    borderColor: color,
+                    backgroundColor: color + '22',
+                    borderWidth: 2,
+                    tension: 0.25,
+                    spanGaps: true,
+                    pointRadius: 4
+                });
+
+                if (!TREND_NO_PERCENT.has(f.key)) {
+                    hasPercentDataset = true;
+                    const pctColor = PALETTE[(idx + 1) % PALETTE.length];
+                    const percs = sortedDates.map(d => {
+                        const entry = byDate.get(d);
+                        return entry.giacSum !== 0 ? (entry[f.key] / entry.giacSum) * 100 : null;
+                    });
+                    datasets.push({
+                        label: `${label} (%)`,
+                        data: percs,
+                        yAxisID: 'yPerc',
+                        borderColor: pctColor,
+                        backgroundColor: pctColor + '22',
+                        borderWidth: 2,
+                        borderDash: [5, 4],
+                        tension: 0.25,
+                        spanGaps: true,
+                        pointRadius: 3
+                    });
+                }
             });
 
             drawChart('trendChart', {
                 type: 'line',
-                data: {
-                    labels,
-                    datasets: [
-                        {
-                            label: `${fieldLabel} (%)`,
-                            data: percs,
-                            yAxisID: 'yPerc',
-                            borderColor: '#1baf7a',
-                            backgroundColor: 'rgba(27, 175, 122, 0.12)',
-                            borderWidth: 2,
-                            tension: 0.25,
-                            spanGaps: true,
-                            pointRadius: 4
-                        },
-                        {
-                            label: `${fieldLabel} (${selectedCurrency})`,
-                            data: values,
-                            yAxisID: 'yVal',
-                            borderColor: '#2a78d6',
-                            backgroundColor: 'rgba(42, 120, 214, 0.12)',
-                            borderWidth: 2,
-                            tension: 0.25,
-                            spanGaps: true,
-                            pointRadius: 4
-                        }
-                    ]
-                },
+                data: { labels, datasets },
                 options: {
                     responsive: true,
                     maintainAspectRatio: false,
@@ -1889,12 +1933,11 @@
                         }
                     },
                     scales: {
-                        x: {
-                            grid: { display: false }
-                        },
+                        x: { grid: { display: false } },
                         yPerc: {
                             type: 'linear',
                             position: 'left',
+                            display: hasPercentDataset,
                             title: { display: true, text: 'Percentuale (%)' },
                             ticks: { callback: v => fmt(v) + ' %' }
                         },
@@ -1902,16 +1945,17 @@
                             type: 'linear',
                             position: 'right',
                             title: { display: true, text: `Controvalore (${selectedCurrency})` },
-                            grid: { drawOnChartArea: false },
+                            grid: { drawOnChartArea: !hasPercentDataset },
                             ticks: { callback: v => v.toLocaleString(locale()) }
                         }
                     }
                 }
             });
 
+            const activeNames = activeFields.map(f => f.key).join(', ') || 'nessuno';
             $('trendNote').textContent = sortedDates.length
-                ? `Periodo: ${showDate(state.dateStart)} → ${showDate(state.dateEnd)} · Divisa filtrata: ${selectedCurrency} · Le percentuali sono calcolate come ${selectedField} / GIACMED × 100.`
-                : `Nessun dato trovato nel periodo ${showDate(state.dateStart)} → ${showDate(state.dateEnd)} per la divisa ${selectedCurrency} e il campo ${selectedField}.`;
+                ? `Periodo: ${showDate(state.dateStart)} → ${showDate(state.dateEnd)} · Divisa: ${selectedCurrency} · Valori: ${activeNames} · Nessuna percentuale per CTVMKTTQ e GIACMED.`
+                : `Nessun dato trovato nel periodo ${showDate(state.dateStart)} → ${showDate(state.dateEnd)} per la divisa ${selectedCurrency}.`;
         }
 
         // ========== DETTAGLIO STRUMENTO ==========
