@@ -404,7 +404,7 @@
         .controls {
             display: flex;
             gap: 14px;
-            align-items: flex-start;
+            align-items: center;
             flex-wrap: wrap;
             font-size: 12px;
             margin-bottom: 12px;
@@ -423,25 +423,113 @@
             background: #fafafa;
         }
 
-        .trend-multi {
+        /* ========== COMBOBOX MULTIPLA ANDAMENTALE ========== */
+        .mc-wrap {
             display: flex;
-            flex-wrap: wrap;
-            gap: 8px;
             align-items: center;
+            gap: 8px;
+            flex-wrap: wrap;
         }
 
-        .trend-multi label {
-            border: 1px solid #ccc;
-            border-radius: 14px;
-            padding: 4px 10px;
-            background: #fafafa;
+        .mc-label {
+            font-weight: 700;
+            color: #000;
+        }
+
+        .mc {
+            position: relative;
+            min-width: 240px;
+            max-width: 420px;
+        }
+
+        .mc-trigger {
+            width: 100%;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 10px;
+            background: #fff;
+            color: #000;
+            border: 1px solid #000;
+            border-radius: 6px;
+            padding: 8px 12px;
+            font-size: 12px;
+            font-weight: 700;
+            text-align: left;
             cursor: pointer;
+        }
+
+        .mc-trigger:hover {
+            background: #f5f5f0;
+        }
+
+        .mc-trigger-text {
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+        }
+
+        .mc-menu {
+            position: absolute;
+            top: calc(100% + 4px);
+            left: 0;
+            min-width: 100%;
+            width: max-content;
+            max-width: min(440px, 90vw);
+            background: #fff;
+            border: 1px solid #000;
+            border-radius: 8px;
+            box-shadow: 0 10px 24px rgba(0, 0, 0, .16);
+            padding: 8px;
+            z-index: 30;
+        }
+
+        .mc-actions {
+            display: flex;
+            justify-content: space-between;
+            gap: 8px;
+            padding-bottom: 6px;
+            margin-bottom: 6px;
+            border-bottom: 1px solid #eee;
+        }
+
+        .mc-actions button {
+            padding: 4px 8px;
+            font-size: 11px;
+            background: #f5f5f0;
+            color: #000;
+            border: 1px solid #ccc;
+        }
+
+        .mc-actions button:hover {
+            background: #e5e5de;
+        }
+
+        .mc-list {
+            display: flex;
+            flex-direction: column;
+            gap: 2px;
+            max-height: 260px;
+            overflow-y: auto;
+        }
+
+        .mc-item {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            padding: 6px 8px;
+            border-radius: 5px;
+            cursor: pointer;
+            font-size: 12px;
             user-select: none;
         }
 
-        .trend-multi label.active {
-            border-color: #000;
-            background: #f0f0ea;
+        .mc-item:hover {
+            background: #f5f5f0;
+        }
+
+        .mc-item.selected {
+            background: #ecece4;
             font-weight: 700;
         }
 
@@ -630,15 +718,6 @@
             font-size: 13px;
         }
 
-        .placeholder {
-            border: 2px dashed #ccc;
-            border-radius: 8px;
-            padding: 40px;
-            text-align: center;
-            color: var(--muted);
-            font-size: 13px;
-        }
-
         dialog {
             width: min(1000px, 95vw);
             max-height: 90vh;
@@ -818,10 +897,14 @@
         <div id="trendMessage">Caricamento in corso...</div>
         <div id="trendBody" hidden>
             <div class="controls">
-                <label>Divisa
-                    <select id="trendCurrency"></select>
-                </label>
-                <div class="trend-multi" id="trendFields" role="group" aria-label="Campi a controvalore"></div>
+                <div class="mc-wrap">
+                    <span class="mc-label">Divise</span>
+                    <div class="mc" id="trendCurrencyCombo"></div>
+                </div>
+                <div class="mc-wrap">
+                    <span class="mc-label">Valori</span>
+                    <div class="mc" id="trendFieldsCombo"></div>
+                </div>
             </div>
             <div class="bar-box" style="height: 420px;">
                 <canvas id="trendChart" aria-label="Grafico andamentale"></canvas>
@@ -853,7 +936,6 @@
     <script>
         const API_URL = 'https://feweb-tunnel.fe-web.eu';
 
-        // Nomi dei campi: vince il primo presente nei dati. Adeguare qui se il server usa altri nomi.
         const FIELDS = {
             cost: ['$cost_amount_curr', '$amount_cost', 'cost_amount', 'costo'],
             market: ['CTVMKTTQ', 'mp', 'controvalore', 'market_value', 'marketvalue'],
@@ -1732,7 +1814,103 @@
             { key: 'RISTOT', fallback: 'Risultato totale', noPercent: false }
         ];
         const TREND_NO_PERCENT = new Set(['CTVMKTTQ', 'GIACMED']);
+        const selectedTrendCurrencies = new Set();
         const selectedTrendFields = new Set(['CTVMKTTQ', 'GIACMED', 'RISTOT']);
+
+        function createMultiCombobox(containerId, { options, selectedSet, emptyText, onChange }) {
+            const root = $(containerId);
+            root.replaceChildren();
+
+            const trigger = el('button', null, 'mc-trigger');
+            trigger.type = 'button';
+            trigger.setAttribute('aria-expanded', 'false');
+
+            const triggerText = el('span', '', 'mc-trigger-text');
+            const chevron = el('i', null, 'fa fa-chevron-down');
+            trigger.append(triggerText, chevron);
+
+            const menu = el('div', null, 'mc-menu');
+            menu.hidden = true;
+
+            const actions = el('div', null, 'mc-actions');
+            const btnAll = el('button', 'Tutti');
+            btnAll.type = 'button';
+            const btnClear = el('button', 'Nessuno');
+            btnClear.type = 'button';
+            actions.append(btnAll, btnClear);
+
+            const list = el('div', null, 'mc-list');
+
+            const updateTrigger = () => {
+                const chosen = options.filter(o => selectedSet.has(o.value));
+                if (!chosen.length) {
+                    triggerText.textContent = emptyText;
+                } else if (chosen.length <= 2) {
+                    triggerText.textContent = chosen.map(o => o.label).join(', ');
+                } else {
+                    triggerText.textContent = `${chosen.length} selezionati`;
+                }
+            };
+
+            const renderItems = () => {
+                list.replaceChildren(...options.map(o => {
+                    const checked = selectedSet.has(o.value);
+                    const row = el('label', null, `mc-item${checked ? ' selected' : ''}`);
+                    const cb = el('input');
+                    cb.type = 'checkbox';
+                    cb.checked = checked;
+                    cb.onchange = () => {
+                        if (cb.checked) selectedSet.add(o.value);
+                        else selectedSet.delete(o.value);
+                        row.classList.toggle('selected', cb.checked);
+                        updateTrigger();
+                        onChange();
+                    };
+                    row.append(cb, document.createTextNode(o.label));
+                    return row;
+                }));
+            };
+
+            btnAll.onclick = () => {
+                selectedSet.clear();
+                options.forEach(o => selectedSet.add(o.value));
+                renderItems();
+                updateTrigger();
+                onChange();
+            };
+
+            btnClear.onclick = () => {
+                selectedSet.clear();
+                renderItems();
+                updateTrigger();
+                onChange();
+            };
+
+            trigger.onclick = e => {
+                e.stopPropagation();
+                const willOpen = menu.hidden;
+                document.querySelectorAll('.mc-menu').forEach(m => {
+                    m.hidden = true;
+                    m.previousElementSibling?.setAttribute('aria-expanded', 'false');
+                });
+                menu.hidden = !willOpen;
+                trigger.setAttribute('aria-expanded', String(willOpen));
+            };
+
+            menu.onclick = e => e.stopPropagation();
+
+            menu.append(actions, list);
+            root.append(trigger, menu);
+            renderItems();
+            updateTrigger();
+        }
+
+        document.addEventListener('click', () => {
+            document.querySelectorAll('.mc-menu').forEach(m => {
+                m.hidden = true;
+                m.previousElementSibling?.setAttribute('aria-expanded', 'false');
+            });
+        });
 
         function parseTrendAmount(raw) {
             if (typeof raw !== 'string') return null;
@@ -1770,6 +1948,53 @@
             return [...currencies].sort();
         }
 
+        function getPeriodEndIndices(sortedDates) {
+            if (!sortedDates.length) return [];
+            const indices = [];
+            for (let i = 0; i < sortedDates.length; i++) {
+                const cur = new Date(parseDate(sortedDates[i]));
+                const next = i + 1 < sortedDates.length ? new Date(parseDate(sortedDates[i + 1])) : null;
+                const isLast = !next;
+                const isMonthEnd = next && (
+                    cur.getUTCFullYear() !== next.getUTCFullYear() ||
+                    cur.getUTCMonth() !== next.getUTCMonth()
+                );
+                if (isLast || isMonthEnd) indices.push(i);
+            }
+            return indices;
+        }
+
+        const periodEndLines = {
+            id: 'periodEndLines',
+            afterDatasetsDraw(chart, args, opts) {
+                const indices = opts?.indices || [];
+                if (!indices.length) return;
+                const { ctx, chartArea, scales } = chart;
+                const xScale = scales.x;
+                if (!chartArea || !xScale) return;
+
+                ctx.save();
+                indices.forEach(idx => {
+                    const x = xScale.getPixelForValue(idx);
+                    if (!Number.isFinite(x)) return;
+                    ctx.beginPath();
+                    ctx.setLineDash([4, 4]);
+                    ctx.lineWidth = 1.5;
+                    ctx.strokeStyle = 'rgba(17, 17, 17, 0.55)';
+                    ctx.moveTo(x, chartArea.top);
+                    ctx.lineTo(x, chartArea.bottom);
+                    ctx.stroke();
+
+                    ctx.setLineDash([]);
+                    ctx.fillStyle = '#111';
+                    ctx.font = '700 10px Orbitron, sans-serif';
+                    ctx.textAlign = 'center';
+                    ctx.fillText('FP', x, chartArea.top - 6);
+                });
+                ctx.restore();
+            }
+        };
+
         function initTrendSection() {
             const hasData = state.trendRaw && Object.keys(state.trendRaw).length > 0;
             const msg = $('trendMessage');
@@ -1778,39 +2003,30 @@
                 return;
             }
 
-            const curSelect = $('trendCurrency');
-            const fieldsBox = $('trendFields');
-
             const currencies = getTrendCurrencies();
             const evalCur = String(state.currency || 'EUR').toUpperCase();
-            curSelect.replaceChildren(
-                ...currencies.map(c => {
-                    const label = c === evalCur ? `${c} (Valutazione)` : c;
-                    return Object.assign(el('option', label), { value: c });
-                })
-            );
-            curSelect.value = currencies.includes(evalCur) ? evalCur : currencies[0];
+            selectedTrendCurrencies.clear();
+            selectedTrendCurrencies.add(currencies.includes(evalCur) ? evalCur : currencies[0]);
 
-            fieldsBox.replaceChildren(
-                el('span', 'Valori:'),
-                ...TREND_FIELDS.map(f => {
-                    const lbl = el('label', null, selectedTrendFields.has(f.key) ? 'active' : '');
-                    const cb = el('input');
-                    cb.type = 'checkbox';
-                    cb.value = f.key;
-                    cb.checked = selectedTrendFields.has(f.key);
-                    cb.onchange = () => {
-                        if (cb.checked) selectedTrendFields.add(f.key);
-                        else selectedTrendFields.delete(f.key);
-                        lbl.classList.toggle('active', cb.checked);
-                        renderTrend();
-                    };
-                    lbl.append(cb, document.createTextNode(tr(f.key, f.fallback)));
-                    return lbl;
-                })
-            );
+            createMultiCombobox('trendCurrencyCombo', {
+                options: currencies.map(c => ({
+                    value: c,
+                    label: c === evalCur ? `${c} (Valutazione)` : c
+                })),
+                selectedSet: selectedTrendCurrencies,
+                emptyText: 'Nessuna divisa',
+                onChange: renderTrend
+            });
 
-            curSelect.onchange = renderTrend;
+            createMultiCombobox('trendFieldsCombo', {
+                options: TREND_FIELDS.map(f => ({
+                    value: f.key,
+                    label: tr(f.key, f.fallback)
+                })),
+                selectedSet: selectedTrendFields,
+                emptyText: 'Nessun valore',
+                onChange: renderTrend
+            });
 
             msg.hidden = true;
             $('trendBody').hidden = false;
@@ -1818,13 +2034,14 @@
         }
 
         function renderTrend() {
-            const selectedCurrency = $('trendCurrency').value;
+            const activeCurrencies = [...selectedTrendCurrencies];
             const activeFields = TREND_FIELDS.filter(f => selectedTrendFields.has(f.key));
 
             const startTs = parseDate(state.dateStart);
             const endTs = parseDate(state.dateEnd);
             const activeAccounts = state.accounts.length ? new Set(state.accounts.map(normalizeAccount)) : null;
 
+            // byDate[dateStr][currency] = { giacSum, [fieldKey]: sum }
             const byDate = new Map();
 
             Object.entries(state.trendRaw || {}).forEach(([accId, instruments]) => {
@@ -1841,78 +2058,89 @@
                         if (Number.isFinite(endTs) && ts > endTs) return;
 
                         const giacAmt = parseTrendAmount(rec['GIACMED']);
-                        const validGiac = giacAmt && giacAmt.currency === selectedCurrency ? giacAmt.value : 0;
 
-                        let hasAny = validGiac !== 0;
-                        const fieldVals = {};
-                        TREND_FIELDS.forEach(f => {
-                            const amt = parseTrendAmount(rec[f.key]);
-                            const v = amt && amt.currency === selectedCurrency ? amt.value : 0;
-                            fieldVals[f.key] = v;
-                            if (v !== 0) hasAny = true;
-                        });
+                        activeCurrencies.forEach(cur => {
+                            const validGiac = giacAmt && giacAmt.currency === cur ? giacAmt.value : 0;
+                            let hasAny = validGiac !== 0;
+                            const fieldVals = {};
 
-                        if (hasAny) {
-                            if (!byDate.has(dateStr)) {
-                                const initEntry = { giacSum: 0 };
-                                TREND_FIELDS.forEach(f => { initEntry[f.key] = 0; });
-                                byDate.set(dateStr, initEntry);
+                            TREND_FIELDS.forEach(f => {
+                                const amt = parseTrendAmount(rec[f.key]);
+                                const v = amt && amt.currency === cur ? amt.value : 0;
+                                fieldVals[f.key] = v;
+                                if (v !== 0) hasAny = true;
+                            });
+
+                            if (hasAny) {
+                                if (!byDate.has(dateStr)) byDate.set(dateStr, {});
+                                const dayMap = byDate.get(dateStr);
+                                if (!dayMap[cur]) {
+                                    dayMap[cur] = { giacSum: 0 };
+                                    TREND_FIELDS.forEach(f => { dayMap[cur][f.key] = 0; });
+                                }
+                                dayMap[cur].giacSum += validGiac;
+                                TREND_FIELDS.forEach(f => { dayMap[cur][f.key] += fieldVals[f.key]; });
                             }
-                            const acc = byDate.get(dateStr);
-                            acc.giacSum += validGiac;
-                            TREND_FIELDS.forEach(f => { acc[f.key] += fieldVals[f.key]; });
-                        }
+                        });
                     });
                 });
             });
 
             const sortedDates = [...byDate.keys()].sort((a, b) => parseDate(a) - parseDate(b));
             const labels = sortedDates.map(showDate);
+            const periodEndIdx = getPeriodEndIndices(sortedDates);
 
             const datasets = [];
             let hasPercentDataset = false;
+            let colorIdx = 0;
 
-            activeFields.forEach((f, idx) => {
-                const color = PALETTE[idx % PALETTE.length];
-                const label = tr(f.key, f.fallback);
-                const values = sortedDates.map(d => byDate.get(d)[f.key]);
+            activeCurrencies.forEach(cur => {
+                activeFields.forEach(f => {
+                    const color = PALETTE[colorIdx % PALETTE.length];
+                    const label = tr(f.key, f.fallback);
+                    const curTag = activeCurrencies.length > 1 ? ` · ${cur}` : '';
 
-                datasets.push({
-                    label: `${label} (${selectedCurrency})`,
-                    data: values,
-                    yAxisID: 'yVal',
-                    borderColor: color,
-                    backgroundColor: color + '22',
-                    borderWidth: 2,
-                    tension: 0.25,
-                    spanGaps: true,
-                    pointRadius: 4
-                });
-
-                if (!TREND_NO_PERCENT.has(f.key)) {
-                    hasPercentDataset = true;
-                    const pctColor = PALETTE[(idx + 1) % PALETTE.length];
-                    const percs = sortedDates.map(d => {
-                        const entry = byDate.get(d);
-                        return entry.giacSum !== 0 ? (entry[f.key] / entry.giacSum) * 100 : null;
-                    });
                     datasets.push({
-                        label: `${label} (%)`,
-                        data: percs,
-                        yAxisID: 'yPerc',
-                        borderColor: pctColor,
-                        backgroundColor: pctColor + '22',
+                        label: `${label} (${cur})${curTag ? '' : ''}`,
+                        data: sortedDates.map(d => byDate.get(d)[cur]?.[f.key] ?? null),
+                        yAxisID: 'yVal',
+                        borderColor: color,
+                        backgroundColor: color + '22',
                         borderWidth: 2,
-                        borderDash: [5, 4],
                         tension: 0.25,
                         spanGaps: true,
-                        pointRadius: 3
+                        pointRadius: 4
                     });
-                }
+
+                    if (!TREND_NO_PERCENT.has(f.key)) {
+                        hasPercentDataset = true;
+                        const pctColor = PALETTE[(colorIdx + 1) % PALETTE.length];
+                        datasets.push({
+                            label: `${label} (%) · ${cur}`,
+                            data: sortedDates.map(d => {
+                                const entry = byDate.get(d)[cur];
+                                if (!entry || entry.giacSum === 0) return null;
+                                return (entry[f.key] / entry.giacSum) * 100;
+                            }),
+                            yAxisID: 'yPerc',
+                            borderColor: pctColor,
+                            backgroundColor: pctColor + '22',
+                            borderWidth: 2,
+                            borderDash: [5, 4],
+                            tension: 0.25,
+                            spanGaps: true,
+                            pointRadius: 3
+                        });
+                    }
+                    colorIdx++;
+                });
             });
+
+            const primaryCur = activeCurrencies[0] || state.currency || 'EUR';
 
             drawChart('trendChart', {
                 type: 'line',
+                plugins: [periodEndLines],
                 data: { labels, datasets },
                 options: {
                     responsive: true,
@@ -1920,14 +2148,15 @@
                     interaction: { mode: 'index', intersect: false },
                     plugins: {
                         legend: { position: 'top' },
+                        periodEndLines: { indices: periodEndIdx },
                         tooltip: {
                             callbacks: {
                                 label: ctx => {
                                     const v = ctx.parsed.y;
                                     if (!Number.isFinite(v)) return `${ctx.dataset.label}: —`;
-                                    return ctx.dataset.yAxisID === 'yPerc'
-                                        ? `${ctx.dataset.label}: ${fmt(v)} %`
-                                        : `${ctx.dataset.label}: ${fmt(v)} ${selectedCurrency}`;
+                                    if (ctx.dataset.yAxisID === 'yPerc') return `${ctx.dataset.label}: ${fmt(v)} %`;
+                                    const matchCur = activeCurrencies.find(c => ctx.dataset.label.includes(`(${c})`)) || primaryCur;
+                                    return `${ctx.dataset.label}: ${fmt(v)} ${matchCur}`;
                                 }
                             }
                         }
@@ -1944,7 +2173,7 @@
                         yVal: {
                             type: 'linear',
                             position: 'right',
-                            title: { display: true, text: `Controvalore (${selectedCurrency})` },
+                            title: { display: true, text: `Controvalore (${activeCurrencies.join(', ') || primaryCur})` },
                             grid: { drawOnChartArea: !hasPercentDataset },
                             ticks: { callback: v => v.toLocaleString(locale()) }
                         }
@@ -1953,9 +2182,10 @@
             });
 
             const activeNames = activeFields.map(f => f.key).join(', ') || 'nessuno';
+            const curNames = activeCurrencies.join(', ') || 'nessuna';
             $('trendNote').textContent = sortedDates.length
-                ? `Periodo: ${showDate(state.dateStart)} → ${showDate(state.dateEnd)} · Divisa: ${selectedCurrency} · Valori: ${activeNames} · Nessuna percentuale per CTVMKTTQ e GIACMED.`
-                : `Nessun dato trovato nel periodo ${showDate(state.dateStart)} → ${showDate(state.dateEnd)} per la divisa ${selectedCurrency}.`;
+                ? `Periodo: ${showDate(state.dateStart)} → ${showDate(state.dateEnd)} · Divise: ${curNames} · Valori: ${activeNames} · FP = fine periodo · Nessuna percentuale per CTVMKTTQ e GIACMED.`
+                : `Nessun dato trovato nel periodo ${showDate(state.dateStart)} → ${showDate(state.dateEnd)} per le divise ${curNames}.`;
         }
 
         // ========== DETTAGLIO STRUMENTO ==========
