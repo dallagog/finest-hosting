@@ -793,8 +793,20 @@
 
     <section class="panel" id="andamentale" role="tabpanel" hidden>
         <h2 class="panel-title">3. Andamentale</h2>
-        <div class="placeholder" id="trendContainer">
-            <i class="fa fa-line-chart"></i> Sezione predisposta: il contenuto verrà definito in seguito.
+        <div id="trendMessage">Caricamento in corso...</div>
+        <div id="trendBody" hidden>
+            <div class="controls">
+                <label>Divisa
+                    <select id="trendCurrency"></select>
+                </label>
+                <label>Campo
+                    <select id="trendField"></select>
+                </label>
+            </div>
+            <div class="bar-box" style="height: 420px;">
+                <canvas id="trendChart" aria-label="Grafico andamentale"></canvas>
+            </div>
+            <div class="note" id="trendNote"></div>
         </div>
     </section>
 
@@ -856,6 +868,7 @@
             portfolio: [],
             yields: [],
             trend: [],
+            trendRaw: {},
             dateStart: null,
             dateEnd: null,
             pfKeys: {},
@@ -1263,7 +1276,6 @@
             $('ovMPSub').textContent = comparison(start?.gain, mp, signed, false);
             $('ovRisultatoSub').textContent = (byChange ? 'Variazione minus/plus' : 'Minus/plus finale')
                 + ' + negoziazione + rendite · % sulla giacenza media';
-
         }
 
         // ========== COMPONENTI GRAFICHE ==========
@@ -1698,6 +1710,210 @@
             updateOverview();
         }
 
+        // ========== 3. ANDAMENTALE ==========
+        const TREND_FIELDS = [
+            { key: 'CTVMKTTQ', fallback: 'Controvalore di mercato' },
+            { key: 'SPECOM', fallback: 'Spese e commissioni' },
+            { key: 'U/P', fallback: 'Utile/Perdita' },
+            { key: 'M/P', fallback: 'Minus/Plus' },
+            { key: 'GIACMED', fallback: 'Giacenza media' },
+            { key: 'RISTOT', fallback: 'Risultato totale' }
+        ];
+
+        // Estrae { value, currency } da stringhe tipo "123.45:EUR"
+        function parseTrendAmount(raw) {
+            if (typeof raw !== 'string') return null;
+            const idx = raw.lastIndexOf(':');
+            if (idx === -1) return null;
+            const val = num(raw.slice(0, idx));
+            const cur = raw.slice(idx + 1).trim().toUpperCase();
+            return (Number.isFinite(val) && cur) ? { value: val, currency: cur } : null;
+        }
+
+        // Raccoglie tutte le divise presenti in t.json (valutazione + strumenti)
+        function getTrendCurrencies() {
+            const currencies = new Set();
+            if (state.currency) currencies.add(String(state.currency).toUpperCase());
+
+            const activeAccounts = state.accounts.length ? new Set(state.accounts.map(normalizeAccount)) : null;
+
+            Object.entries(state.trendRaw || {}).forEach(([accId, instruments]) => {
+                if (activeAccounts && !activeAccounts.has(normalizeAccount(accId))) return;
+                if (!instruments || typeof instruments !== 'object') return;
+
+                Object.values(instruments).forEach(datesObj => {
+                    if (!datesObj || typeof datesObj !== 'object') return;
+                    Object.entries(datesObj).forEach(([dateStr, rec]) => {
+                        if (dateStr === '9999-12-31' || !rec || typeof rec !== 'object') return;
+                        if (rec['yield.currency']) currencies.add(String(rec['yield.currency']).toUpperCase());
+                        if (rec['wallet.currency_quantity']) currencies.add(String(rec['wallet.currency_quantity']).toUpperCase());
+                        TREND_FIELDS.forEach(f => {
+                            const parsed = parseTrendAmount(rec[f.key]);
+                            if (parsed) currencies.add(parsed.currency);
+                        });
+                    });
+                });
+            });
+
+            return [...currencies].sort();
+        }
+
+        function initTrendSection() {
+            const hasData = state.trendRaw && Object.keys(state.trendRaw).length > 0;
+            const msg = $('trendMessage');
+            if (!hasData) {
+                msg.textContent = 'Nessun dato andamentale disponibile.';
+                return;
+            }
+
+            const curSelect = $('trendCurrency');
+            const fieldSelect = $('trendField');
+
+            const currencies = getTrendCurrencies();
+            const evalCur = String(state.currency || 'EUR').toUpperCase();
+            curSelect.replaceChildren(
+                ...currencies.map(c => {
+                    const label = c === evalCur ? `${c} (Valutazione)` : c;
+                    return Object.assign(el('option', label), { value: c });
+                })
+            );
+            curSelect.value = currencies.includes(evalCur) ? evalCur : currencies[0];
+
+            fieldSelect.replaceChildren(
+                ...TREND_FIELDS.map(f => Object.assign(el('option', tr(f.key, f.fallback)), { value: f.key }))
+            );
+            fieldSelect.value = 'RISTOT';
+
+            curSelect.onchange = renderTrend;
+            fieldSelect.onchange = renderTrend;
+
+            msg.hidden = true;
+            $('trendBody').hidden = false;
+            renderTrend();
+        }
+
+        function renderTrend() {
+            const selectedCurrency = $('trendCurrency').value;
+            const selectedField = $('trendField').value;
+            const fieldLabel = $('trendField').selectedOptions[0]?.textContent || selectedField;
+
+            const startTs = parseDate(state.dateStart);
+            const endTs = parseDate(state.dateEnd);
+            const activeAccounts = state.accounts.length ? new Set(state.accounts.map(normalizeAccount)) : null;
+
+            // Aggrega per data: { fieldSum, giacSum }
+            const byDate = new Map();
+
+            Object.entries(state.trendRaw || {}).forEach(([accId, instruments]) => {
+                if (activeAccounts && !activeAccounts.has(normalizeAccount(accId))) return;
+                if (!instruments || typeof instruments !== 'object') return;
+
+                Object.values(instruments).forEach(datesObj => {
+                    if (!datesObj || typeof datesObj !== 'object') return;
+                    Object.entries(datesObj).forEach(([dateStr, rec]) => {
+                        if (dateStr === '9999-12-31' || !rec || typeof rec !== 'object') return;
+                        const ts = parseDate(dateStr);
+                        if (!Number.isFinite(ts)) return;
+                        if (Number.isFinite(startTs) && ts < startTs) return;
+                        if (Number.isFinite(endTs) && ts > endTs) return;
+
+                        const fieldAmt = parseTrendAmount(rec[selectedField]);
+                        const giacAmt = parseTrendAmount(rec['GIACMED']);
+
+                        const validField = fieldAmt && fieldAmt.currency === selectedCurrency ? fieldAmt.value : 0;
+                        const validGiac = giacAmt && giacAmt.currency === selectedCurrency ? giacAmt.value : 0;
+
+                        if (validField !== 0 || validGiac !== 0) {
+                            if (!byDate.has(dateStr)) byDate.set(dateStr, { fieldSum: 0, giacSum: 0 });
+                            const acc = byDate.get(dateStr);
+                            acc.fieldSum += validField;
+                            acc.giacSum += validGiac;
+                        }
+                    });
+                });
+            });
+
+            const sortedDates = [...byDate.keys()].sort((a, b) => parseDate(a) - parseDate(b));
+            const labels = sortedDates.map(showDate);
+            const values = sortedDates.map(d => byDate.get(d).fieldSum);
+            const percs = sortedDates.map(d => {
+                const entry = byDate.get(d);
+                return entry.giacSum !== 0 ? (entry.fieldSum / entry.giacSum) * 100 : null;
+            });
+
+            drawChart('trendChart', {
+                type: 'line',
+                data: {
+                    labels,
+                    datasets: [
+                        {
+                            label: `${fieldLabel} (%)`,
+                            data: percs,
+                            yAxisID: 'yPerc',
+                            borderColor: '#1baf7a',
+                            backgroundColor: 'rgba(27, 175, 122, 0.12)',
+                            borderWidth: 2,
+                            tension: 0.25,
+                            spanGaps: true,
+                            pointRadius: 4
+                        },
+                        {
+                            label: `${fieldLabel} (${selectedCurrency})`,
+                            data: values,
+                            yAxisID: 'yVal',
+                            borderColor: '#2a78d6',
+                            backgroundColor: 'rgba(42, 120, 214, 0.12)',
+                            borderWidth: 2,
+                            tension: 0.25,
+                            spanGaps: true,
+                            pointRadius: 4
+                        }
+                    ]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    interaction: { mode: 'index', intersect: false },
+                    plugins: {
+                        legend: { position: 'top' },
+                        tooltip: {
+                            callbacks: {
+                                label: ctx => {
+                                    const v = ctx.parsed.y;
+                                    if (!Number.isFinite(v)) return `${ctx.dataset.label}: —`;
+                                    return ctx.dataset.yAxisID === 'yPerc'
+                                        ? `${ctx.dataset.label}: ${fmt(v)} %`
+                                        : `${ctx.dataset.label}: ${fmt(v)} ${selectedCurrency}`;
+                                }
+                            }
+                        }
+                    },
+                    scales: {
+                        x: {
+                            grid: { display: false }
+                        },
+                        yPerc: {
+                            type: 'linear',
+                            position: 'left',
+                            title: { display: true, text: 'Percentuale (%)' },
+                            ticks: { callback: v => fmt(v) + ' %' }
+                        },
+                        yVal: {
+                            type: 'linear',
+                            position: 'right',
+                            title: { display: true, text: `Controvalore (${selectedCurrency})` },
+                            grid: { drawOnChartArea: false },
+                            ticks: { callback: v => v.toLocaleString(locale()) }
+                        }
+                    }
+                }
+            });
+
+            $('trendNote').textContent = sortedDates.length
+                ? `Periodo: ${showDate(state.dateStart)} → ${showDate(state.dateEnd)} · Divisa filtrata: ${selectedCurrency} · Le percentuali sono calcolate come ${selectedField} / GIACMED × 100.`
+                : `Nessun dato trovato nel periodo ${showDate(state.dateStart)} → ${showDate(state.dateEnd)} per la divisa ${selectedCurrency} e il campo ${selectedField}.`;
+        }
+
         // ========== DETTAGLIO STRUMENTO ==========
         let detailContext = null;
 
@@ -1866,8 +2082,10 @@
             if (cls.status === 'fulfilled') addClassification(cls.value.classification || cls.value.data || cls.value);
             else console.warn('Classificazione non disponibile:', cls.reason);
             if (trRes.status === 'fulfilled') {
-                state.trend = asList(trRes.value?.trend ?? trRes.value);
-                console.debug('Trend caricato:', state.trend.length, 'record');
+                const raw = trRes.value?.trend ?? trRes.value;
+                state.trendRaw = (raw && typeof raw === 'object' && !Array.isArray(raw)) ? raw : {};
+                state.trend = asList(raw);
+                console.debug('Trend caricato:', Object.keys(state.trendRaw).length, 'rapporti');
             } else {
                 console.warn('Trend non disponibile:', trRes.reason);
             }
@@ -1876,6 +2094,7 @@
             fillSelectors();
             showSection('pf', pf.reason, state.portfolio, renderPortfolio);
             showSection('ec', ec.reason, state.yields, renderEconomic);
+            initTrendSection();
             updateOverview();
         }
 
@@ -1890,6 +2109,9 @@
             });
             if (tabId === 'economico' && !$('ecBody').hidden && state.charts.barChart) {
                 state.charts.barChart.resize();
+            }
+            if (tabId === 'andamentale' && !$('trendBody').hidden && state.charts.trendChart) {
+                state.charts.trendChart.resize();
             }
         }
 
