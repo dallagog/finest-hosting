@@ -2548,6 +2548,39 @@
         let currentSort = { column: null, direction: 'asc' };
         let currentGroup = null;
 
+        // Converte un valore in numero (accetta anche la virgola decimale)
+        function pfNumber(val) {
+            if (val === null || val === undefined || val === '') return NaN;
+            if (typeof val === 'number') return val;
+            return parseFloat(String(val).replace(',', '.'));
+        }
+
+        // Costo di una riga: campo costo se presente, altrimenti controvalore - minus/plus
+        function pfCost(item) {
+            if (window._pfCostoKey) return pfNumber(item[window._pfCostoKey]);
+            return pfNumber(item[window._pfMpKey]) - pfNumber(item[window._pfMpValueKey]);
+        }
+
+        // Minus/plus di una riga: campo M/P se presente, altrimenti controvalore - costo
+        function pfGain(item) {
+            const value = pfNumber(item[window._pfMpValueKey]);
+            if (!isNaN(value)) return value;
+            return pfNumber(item[window._pfMpKey]) - pfNumber(item[window._pfCostoKey]);
+        }
+
+        // Minus/plus % = minus/plus / costo * 100, su una riga o su un insieme di righe
+        function pfGainPercent(items) {
+            let gain = 0, cost = 0;
+            items.forEach(item => {
+                const g = pfGain(item);
+                const c = pfCost(item);
+                if (isNaN(g) || isNaN(c)) return;
+                gain += g;
+                cost += c;
+            });
+            return cost !== 0 ? parseFloat((gain / Math.abs(cost) * 100).toFixed(3)) : null;
+        }
+
         async function loadPortfolio() {
             try {
                 const payload = {
@@ -2591,14 +2624,14 @@
                     portfolioData = rawPortfolio;
 
                     if (portfolioData.length > 0) {
-                        const sampleKeys = Object.keys(portfolioData[0]);
+                        const sampleKeys = [...new Set(portfolioData.flatMap(item => Object.keys(item)))];
                         const percKey = 'int.minusplus.percent';
                         const pesoKey = 'int.weight.percent';
 
                         const mpValueKey = sampleKeys.find(k => k === 'M/P' || k === 'Minus/Plus' ||
                             k === 'valutazioni_ctv_minusplus');
                         const costValueKey = sampleKeys.find(k => k === '$cost_amount_curr' || k === '$amount_cost' ||
-                            k === 'cost_amount' || k === 'quantity' || /^costo$/i.test(k));
+                            k === 'cost_amount' || /^costo$/i.test(k));
                         const marketValueKey = sampleKeys.find(k => k === 'CTVMKTTQ' || /^mp$/i.test(k) ||
                             /^controvalore$/i.test(k) || /^market.?value$/i.test(k));
 
@@ -2606,37 +2639,14 @@
                         window._pfMpKey = marketValueKey;
                         window._pfMpValueKey = mpValueKey;
 
-                        const parseNumber = (val) => {
-                            if (val === null || val === undefined) return NaN;
-                            if (typeof val === 'number') return val;
-                            return parseFloat(String(val).replace(',', '.'));
-                        };
-
-                        const totalMP = portfolioData.reduce((acc, item) => {
-                            const v = marketValueKey ? parseNumber(item[marketValueKey]) : NaN;
-                            return acc + (isNaN(v) ? 0 : v);
-                        }, 0);
-
                         portfolioData.forEach(item => {
-                            const mpValue = mpValueKey ? parseNumber(item[mpValueKey]) : NaN;
-                            const costValue = costValueKey ? parseNumber(item[costValueKey]) : NaN;
-                            const marketValue = marketValueKey ? parseNumber(item[marketValueKey]) : NaN;
-
-                            if (!isNaN(mpValue) && !isNaN(costValue) && costValue !== 0) {
-                                item[percKey] = parseFloat((mpValue / Math.abs(costValue) * 100).toFixed(3));
-                            } else if (!isNaN(marketValue) && !isNaN(costValue) && costValue !== 0) {
-                                item[percKey] = parseFloat(((marketValue - costValue) / Math.abs(costValue) * 100)
-                                    .toFixed(3));
-                            } else {
-                                item[percKey] = null;
-                            }
-
-                            if (!isNaN(marketValue) && totalMP !== 0) {
-                                item[pesoKey] = parseFloat((marketValue / totalMP * 100).toFixed(3));
-                            } else {
-                                item[pesoKey] = null;
-                            }
+                            item[percKey] = pfGainPercent([item]);
                         });
+
+                        // Ordinamento predefinito: controvalore decrescente
+                        if (!currentSort.column && marketValueKey) {
+                            currentSort = { column: marketValueKey, direction: 'desc' };
+                        }
 
                         if (portfolioColumns.length > 0) {
                             let cols = [...portfolioColumns];
@@ -2745,13 +2755,13 @@
             // Grand total MP per il denominatore di peso%
             const _pfMpK = window._pfMpKey;
             const _grandTotalMP = displayData.reduce((acc, item) => {
-                const v = _pfMpK ? parseFloat(item[_pfMpK]) : NaN;
+                const v = _pfMpK ? pfNumber(item[_pfMpK]) : NaN;
                 return acc + (isNaN(v) ? 0 : v);
             }, 0);
 
             // Ricalcola il peso% di ogni riga in base ai record effettivamente visualizzati
             displayData.forEach(item => {
-                const itemMP = _pfMpK ? parseFloat(item[_pfMpK]) : NaN;
+                const itemMP = _pfMpK ? pfNumber(item[_pfMpK]) : NaN;
                 item['int.weight.percent'] = (!isNaN(itemMP) && _grandTotalMP !== 0)
                     ? parseFloat((itemMP / _grandTotalMP * 100).toFixed(2))
                     : null;
@@ -2794,20 +2804,8 @@
                     } else totals[col] = '';
                 });
 
-                // Ricalcolo % per le righe totali
-                const costoK = window._pfCostoKey;
-                const mpK = window._pfMpKey;
-                const mpValueK = window._pfMpValueKey;
-
-                const totalCost = (costoK && typeof totals[costoK] === 'number') ? totals[costoK] : NaN;
-                const totalMP = (mpK && typeof totals[mpK] === 'number') ? totals[mpK] : NaN;
-                const totalMPValue = (mpValueK && typeof totals[mpValueK] === 'number') ? totals[mpValueK] : NaN;
-
-                if (!isNaN(totalMPValue) && !isNaN(totalCost) && totalCost !== 0) {
-                    totals['int.minusplus.percent'] = parseFloat((totalMPValue / Math.abs(totalCost) * 100).toFixed(3));
-                } else if (!isNaN(totalMP) && !isNaN(totalCost) && totalCost !== 0) {
-                    totals['int.minusplus.percent'] = parseFloat(((totalMP - totalCost) / Math.abs(totalCost) * 100).toFixed(3));
-                }
+                // Minus/plus % delle righe totali: somma minus/plus / somma costi
+                totals['int.minusplus.percent'] = pfGainPercent(items);
                 return totals;
             };
 
@@ -2834,7 +2832,7 @@
 
                     // peso% per la riga gruppo = somma MP gruppo / totale MP * 100
                     const groupMP = _pfMpK ? groupItems.reduce((acc, it) => {
-                        const v = parseFloat(it[_pfMpK]);
+                        const v = pfNumber(it[_pfMpK]);
                         return acc + (isNaN(v) ? 0 : v);
                     }, 0) : 0;
                     groupTotal['int.weight.percent'] = (_grandTotalMP !== 0)
@@ -3673,9 +3671,9 @@
 
             // il peso% dipende dall'insieme di record esportato
             if (isPortfolio && window._pfMpKey) {
-                const total = rows.reduce((acc, item) => acc + (parseFloat(item[window._pfMpKey]) || 0), 0);
+                const total = rows.reduce((acc, item) => acc + (pfNumber(item[window._pfMpKey]) || 0), 0);
                 rows.forEach(item => {
-                    const v = parseFloat(item[window._pfMpKey]);
+                    const v = pfNumber(item[window._pfMpKey]);
                     item['int.weight.percent'] = (!isNaN(v) && total !== 0)
                         ? parseFloat((v / total * 100).toFixed(2))
                         : null;
